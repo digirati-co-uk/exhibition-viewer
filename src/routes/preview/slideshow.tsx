@@ -1,3 +1,5 @@
+import { getPreviewHost, PreviewFieldProvider, usePreviewOrigin } from "@/components/PreviewFields";
+import "@/components/preview-editing.css";
 import { createFileRoute } from "@tanstack/react-router";
 import { DelftPresentation } from "../../library";
 import { fetchManifest } from "@/helpers/fetch-manifest";
@@ -13,6 +15,9 @@ import {
 } from "@/helpers/manifest-editor-preview";
 import { type PreviewSearchInput, floatingPosition, optionalBoolean, searchParam } from "./-search";
 
+
+// The viewer rebuilds its tour when this array changes, so it must be the same one on every render.
+const NO_OBJECT_LINKS: never[] = [];
 
 export const Route = createFileRoute("/preview/slideshow")({
   component: RouteComponent,
@@ -88,7 +93,7 @@ function RouteComponent() {
           canvasId={search.canvas}
           language="en"
           theme={{ preset: themePreset } satisfies Partial<ExhibitionThemeConfig>}
-          viewObjectLinks={[]}
+          viewObjectLinks={NO_OBJECT_LINKS}
           options={{
             cutCorners: search.cutCorners,
             isFloating: search.floating as any,
@@ -102,7 +107,15 @@ function RouteComponent() {
   );
 }
 
-export function ManifestEditorSlideshowPreview({
+export function ManifestEditorSlideshowPreview(props: Parameters<typeof ConnectedSlideshowPreview>[0]) {
+  return (
+    <PreviewFieldProvider origin={props.origin}>
+      <ConnectedSlideshowPreview {...props} />
+    </PreviewFieldProvider>
+  );
+}
+
+function ConnectedSlideshowPreview({
   minimal,
   cutCorners,
   floating,
@@ -129,14 +142,12 @@ export function ManifestEditorSlideshowPreview({
     annotationId: string | null;
   } | null>(null);
   const vaultRef = useRef<ManifestEditorMessagePortVault | null>(null);
-  const allowedOrigin = useMemo(() => {
-    const source = origin || document.referrer;
-    return source ? new URL(source).origin : window.location.origin;
-  }, [origin]);
+  const allowedOrigin = usePreviewOrigin(origin);
 
   useEffect(() => {
+    const target = getPreviewHost();
     function handleWindowMessage(event: MessageEvent) {
-      if (event.origin !== allowedOrigin) return;
+      if (event.origin !== allowedOrigin || event.source !== target) return;
       const data = event.data as PreviewConnectionMessage | any;
       if (!data || typeof data !== "object") return;
 
@@ -172,12 +183,6 @@ export function ManifestEditorSlideshowPreview({
     }
 
     window.addEventListener("message", handleWindowMessage);
-    const target =
-      window.parent !== window
-        ? window.parent
-        : window.opener && !window.opener.closed
-          ? window.opener
-          : null;
     target?.postMessage({ _type: MANIFEST_EDITOR_PREVIEW_READY }, allowedOrigin);
 
     return () => {
@@ -217,7 +222,7 @@ export function ManifestEditorSlideshowPreview({
         skipLoadManifest
         language="en"
         theme={{ preset: resolvedThemePreset } satisfies Partial<ExhibitionThemeConfig>}
-        viewObjectLinks={[]}
+        viewObjectLinks={NO_OBJECT_LINKS}
         options={{
           cutCorners,
           isFloating: floating as any,

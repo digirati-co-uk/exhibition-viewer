@@ -1,10 +1,11 @@
+import { PreviewFieldText, previewField } from "@/components/PreviewFields";
 import { useInfoBlockContents } from "@/hooks/use-info-box-contents";
 import type { ReactNode } from "react";
-import { CanvasContext } from "react-iiif-vault";
-import { LocaleString } from "react-iiif-vault";
+import { CanvasContext, useCanvas } from "react-iiif-vault";
 import { twMerge } from "tailwind-merge";
 
 export function InfoBlockContentsInner({ fallback, className }: { fallback?: ReactNode; className?: string }) {
+  const canvas = useCanvas();
   const annotationsToShow = useInfoBlockContents();
 
   return (
@@ -12,9 +13,14 @@ export function InfoBlockContentsInner({ fallback, className }: { fallback?: Rea
       {annotationsToShow.length === 0 ? fallback || null : null}
       {annotationsToShow.map(({ body, annotationId, locale }, key) => {
         return (
-          <LocaleString key={annotationId + key + locale} className="mb-3" enableDangerouslySetInnerHTML>
+          <PreviewFieldText
+            key={body.id || annotationId + key + locale}
+            field={previewField(body, "/value", { canvasId: canvas?.id, annotationId, language: typeof body.language === "string" ? body.language : undefined })}
+            className="mb-3"
+            enableDangerouslySetInnerHTML
+          >
             {body.value}
-          </LocaleString>
+          </PreviewFieldText>
         );
       })}
     </article>

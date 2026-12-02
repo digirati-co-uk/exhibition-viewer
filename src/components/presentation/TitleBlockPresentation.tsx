@@ -1,11 +1,12 @@
+import { PreviewFieldText, previewField, usePreviewMarks } from "@/components/PreviewFields";
 import type { Manifest } from "@iiif/presentation-3";
-import { LocaleString } from "react-iiif-vault";
 import { BaseSlide, type BaseSlideProps } from "@/components/shared/BaseSlide";
 
 export function TitleBlockPresentation({
   manifest,
   ...props
 }: { manifest: Manifest } & BaseSlideProps) {
+  const marks = usePreviewMarks();
   return (
     <BaseSlide
       className={
@@ -13,9 +14,9 @@ export function TitleBlockPresentation({
       }
       {...props}
     >
-      <div className="flex flex-col items-center gap-4">
+      <div className="flex flex-col items-center gap-4" {...marks.missing([{ label: "Add exhibition title", field: previewField(manifest, "/label"), value: manifest.label }])}>
         <h1 className="my-3 text-center text-4xl font-medium">
-          <LocaleString>{manifest.label}</LocaleString>
+          <PreviewFieldText field={previewField(manifest, "/label")}>{manifest.label}</PreviewFieldText>
         </h1>
         <div className="iiif-link-wrapper">
           <a

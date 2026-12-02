@@ -1,14 +1,20 @@
-import { LocaleString, useVault } from "react-iiif-vault";
+import { PreviewFieldText, previewField } from "@/components/PreviewFields";
+import { useVaultSelector } from "react-iiif-vault";
 
 export function RenderSeeAlso({ resource }: { resource: any }) {
-  const vault = useVault();
-  const res = vault.get(resource);
+  const res = useVaultSelector((_, vault) => vault.get(resource), [resource]);
 
   return (
     <div className="underline">
-      <a href={res.id} target="_blank" rel="noreferrer">
-        <LocaleString>{res.label}</LocaleString>
-      </a>
+      <PreviewFieldText
+        as="a"
+        field={previewField(res, "/label")}
+        href={res.id}
+        target="_blank"
+        rel="noreferrer"
+      >
+        {res.label}
+      </PreviewFieldText>
     </div>
   );
 }

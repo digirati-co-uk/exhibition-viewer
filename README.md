@@ -241,6 +241,8 @@ The Exhibition Viewer can be embedded via iframe using the hosted preview at `ht
 
 ---
 
+For field selection and live editing from a host application, see [Editing from an Exhibition Viewer preview](docs/preview-editing.md).
+
 ## Theming
 
 The viewer supports CSS custom properties for theming. Override these variables in your CSS:

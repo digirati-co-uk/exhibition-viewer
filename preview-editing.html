@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Exhibition preview editing</title>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #172439; background: #f5f7fa; }
+      header { padding: 1rem 1.5rem; border-bottom: 1px solid #cbd5e1; background: white; }
+      h1 { margin: 0 0 .25rem; font-size: 1.35rem; }
+      main { display: grid; grid-template-columns: minmax(17rem, 23rem) minmax(0, 1fr); min-height: 80vh; }
+      aside { padding: 1.5rem; }
+      p { margin: 0 0 1rem; }
+      output { display: block; margin-block: 1rem; }
+      textarea, button { font: inherit; }
+      textarea { width: 100%; margin-block: .5rem; }
+      button { padding: .4rem .8rem; cursor: pointer; }
+      iframe { display: block; width: 100%; height: 83vh; border: 0; border-left: 1px solid #cbd5e1; background: white; }
+      @media (max-width: 740px) {
+        main { grid-template-columns: 1fr; }
+        iframe { border-left: 0; border-top: 1px solid #cbd5e1; height: 65vh; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Exhibition preview editing</h1>
+      <label><input type="checkbox" id="edit-mode" checked disabled /> Inline editing</label>
+      <label><input type="checkbox" id="show-all" disabled /> Show all editable areas</label>
+      <nav><a href="?layout=scroll">Scroll</a> · <a href="?layout=slideshow">Slideshow</a> · <a href="?layout=exhibition">Full page</a></nav>
+    </header>
+    <main>
+      <aside>
+        <p>Hover the preview to see what can be edited. Click text, or use the pencil at the top right of anything. Blank fields offer an “Add” button.</p>
+        <output id="status" aria-live="polite">Connecting to the preview…</output>
+        <form id="field-form" hidden>
+          <label for="field-value" id="field-label"></label>
+          <textarea id="field-value" rows="7"></textarea>
+          <button type="submit">Save to preview</button>
+        </form>
+      </aside>
+      <iframe id="preview" title="Exhibition preview"></iframe>
+    </main>
+    <script type="module" src="/examples/preview-editing.ts"></script>
+  </body>
+</html>

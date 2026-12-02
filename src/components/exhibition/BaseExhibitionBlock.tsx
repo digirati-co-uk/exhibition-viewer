@@ -1,5 +1,6 @@
+import { PreviewFieldText, previewField, usePreviewMarks } from "@/components/PreviewFields";
 import { getClassName } from "@/helpers/exhibition";
-import { LocaleString, useCanvas } from "react-iiif-vault";
+import { useCanvas } from "react-iiif-vault";
 import { twMerge } from "tailwind-merge";
 import { BaseGridSection } from "../shared/BaseGridSection";
 
@@ -14,6 +15,7 @@ interface BaseExhibitionBlockProps {
 export function BaseExhibitionBlock(props: BaseExhibitionBlockProps) {
   const { id, index, scrollEnabled, children } = props;
   const canvas = useCanvas();
+  const marks = usePreviewMarks();
   const behavior = canvas?.behavior || [];
   const isLeft = behavior.includes("left");
   const isRight = behavior.includes("right");
@@ -34,6 +36,8 @@ export function BaseExhibitionBlock(props: BaseExhibitionBlockProps) {
       data-info-right={isRight}
       data-info-bottom={isBottom}
       data-info-left={isLeft}
+      {...marks.section(canvas)}
+      {...(showSummary ? {} : marks.missingText(canvas, ["summary"]))}
     >
       {showSummary ? (
         <div
@@ -78,13 +82,13 @@ export function BaseExhibitionBlock(props: BaseExhibitionBlockProps) {
               </svg>
             </div>
             <div className="text-m mb-4 font-mono delft-title">
-              <LocaleString>{canvas.label}</LocaleString>
+              <PreviewFieldText field={previewField(canvas, "/label")}>{canvas.label}</PreviewFieldText>
             </div>
-            <div className="exhibition-info-block">
+            <div className="exhibition-info-block" {...marks.missingText(canvas, ["label", "summary"])}>
               <div>
-                <LocaleString enableDangerouslySetInnerHTML className="whitespace-pre-wrap">
+                <PreviewFieldText field={previewField(canvas, "/summary")} enableDangerouslySetInnerHTML className="whitespace-pre-wrap">
                   {canvas.summary}
-                </LocaleString>
+                </PreviewFieldText>
               </div>
             </div>
           </div>

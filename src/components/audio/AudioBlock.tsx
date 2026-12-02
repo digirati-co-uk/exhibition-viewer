@@ -42,6 +42,10 @@ export function AudioBlock(props: AudioBlockProps) {
           src={slide.src}
           duration={slide.duration}
           title={slide.title}
+          titleField={slide.titleField}
+          sourceField={slide.sourceField}
+          waveformField={slide.waveformField}
+          creditCanvasId={props.canvas.id}
           showTitle={!hasSidePanel}
           options={slide.options}
           waveformUrl={slide.waveformUrl}

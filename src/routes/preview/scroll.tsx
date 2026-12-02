@@ -1,3 +1,5 @@
+import { getPreviewHost, PreviewFieldProvider, usePreviewOrigin } from "@/components/PreviewFields";
+import "@/components/preview-editing.css";
 import { createFileRoute } from "@tanstack/react-router";
 import { ScrollExhibition } from "../../library";
 import { fetchManifest } from "@/helpers/fetch-manifest";
@@ -12,6 +14,9 @@ import {
   type PreviewSelectionMessage,
 } from "@/helpers/manifest-editor-preview";
 import { type PreviewSearchInput, scrollPreviewSearch } from "./-search";
+
+// The viewer rebuilds its tour when this array changes, so it must be the same one on every render.
+const NO_OBJECT_LINKS: never[] = [];
 
 export const Route = createFileRoute("/preview/scroll")({
   component: RouteComponent,
@@ -80,7 +85,15 @@ function RouteComponent() {
   );
 }
 
-export function ManifestEditorScrollPreview({
+export function ManifestEditorScrollPreview(props: Parameters<typeof ConnectedScrollPreview>[0]) {
+  return (
+    <PreviewFieldProvider origin={props.origin}>
+      <ConnectedScrollPreview {...props} />
+    </PreviewFieldProvider>
+  );
+}
+
+function ConnectedScrollPreview({
   minimal,
   origin,
   ignoreCanvasBackgrounds,
@@ -114,13 +127,10 @@ export function ManifestEditorScrollPreview({
     canvasId: string | null;
   } | null>(null);
   const vaultRef = useRef<ManifestEditorMessagePortVault | null>(null);
-  const allowedOrigin = useMemo(() => {
-    const source = origin || document.referrer;
-    return source ? new URL(source).origin : window.location.origin;
-  }, [origin]);
+  const allowedOrigin = usePreviewOrigin(origin);
 
   useEffect(() => {
-    const target = window.parent !== window ? window.parent : window.opener && !window.opener.closed ? window.opener : null;
+    const target = getPreviewHost();
     let selection: { resource: PreviewConnectionMessage["resource"]; canvasId: string | null } | null = null;
     function handleWindowMessage(event: MessageEvent) {
       if (event.origin !== allowedOrigin || event.source !== target) return;
@@ -191,7 +201,7 @@ export function ManifestEditorScrollPreview({
         skipLoadManifest
         language="en"
         theme={{ preset: resolvedThemePreset } satisfies Partial<ExhibitionThemeConfig>}
-        viewObjectLinks={[]}
+        viewObjectLinks={NO_OBJECT_LINKS}
         options={{
           ignoreCanvasBackgrounds,
           showProgressBar,

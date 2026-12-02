@@ -1,5 +1,7 @@
+import { CanvasMetadataPopup, ManifestMetadataPopup } from "@/components/shared/CanvasMetadataPopup";
+import { PreviewFieldText, previewField, usePreviewMarks } from "@/components/PreviewFields";
 import type { Manifest } from "@iiif/presentation-3";
-import type { ManifestNormalized } from "@iiif/presentation-3-normalized";
+import type { CanvasNormalized, ManifestNormalized } from "@iiif/presentation-3-normalized";
 import { type CSSProperties, type ReactNode, useEffect } from "react";
 import { AtlasStoreProvider, LocaleString, useExistingVault, useManifest } from "react-iiif-vault";
 import "./styles/lib.css";
@@ -158,6 +160,7 @@ export function PresentationInner(props: DelftPresentationProps) {
         className={`exhibition-viewer flex h-full w-full flex-col ${getThemeClassName(resolvedTheme.preset)}`}
         style={getThemeCssVariables(resolvedTheme)}
       >
+        <ManifestMetadataPopup enabled={metadataPopup} />
         <h1 className="sr-only">
           <LocaleString>{manifest.label}</LocaleString>
         </h1>
@@ -174,7 +177,7 @@ export function PresentationInner(props: DelftPresentationProps) {
                 if (canvas.behavior?.includes("splash")) {
                   return <PresentationSplashSlide canvas={canvas} index={index} manifest={manifest} />;
                 }
-                return <EmptyPresentationSlide canvasId={canvas.id} index={index} />;
+                return <EmptyPresentationSlide canvas={canvas} index={index} metadataPopup={metadataPopup} />;
               },
               "textual-content": ({ canvas, index, strategy }) => {
                 const isActive = step?.canvasId === canvas.id;
@@ -290,11 +293,23 @@ export function PresentationInner(props: DelftPresentationProps) {
   );
 }
 
-function EmptyPresentationSlide({ canvasId, index }: { canvasId: string; index: number }) {
+function EmptyPresentationSlide({ canvas, index, metadataPopup }: {
+  canvas: CanvasNormalized;
+  index: number;
+  metadataPopup?: boolean;
+}) {
   const step = useExhibitionStep();
+  const marks = usePreviewMarks();
+  const active = step?.canvasId === canvas.id;
   return (
-    <BaseSlide index={index} active={step?.canvasId === canvasId} className="items-center justify-center bg-InfoBlock text-InfoBlockText">
-      <p>Empty slide</p>
+    <BaseSlide index={index} active={active} className={`${marks.editing ? "relative " : ""}items-center justify-center bg-InfoBlock text-InfoBlockText`}>
+      {marks.editing && active ? <CanvasMetadataPopup enabled={metadataPopup} /> : null}
+      <p
+        {...marks.actions([{ label: "Slide title", field: previewField(canvas, "/label") }])}
+        {...marks.missingText(canvas, ["label"])}
+      >
+        Empty slide
+      </p>
     </BaseSlide>
   );
 }
@@ -308,6 +323,7 @@ function PresentationSplashSlide({
   index: number;
   manifest: ManifestNormalized;
 }) {
+  const marks = usePreviewMarks();
   const step = useExhibitionStep();
   const active = step?.canvasId === canvas.id;
   const invertSplash = canvas.behavior?.includes("invert");
@@ -334,22 +350,27 @@ function PresentationSplashSlide({
       </div>
       <div
         className={`relative z-20 flex w-full max-w-3xl flex-col gap-6 p-6 sm:p-8 ${splashBackground ? "" : `backdrop-blur-md ${invertSplash ? "bg-black/25" : "bg-white/25"}`}`}
-      >
+
+                {...marks.missing([
+                  { label: "Add summary", field: previewField(manifest, "/summary"), value: manifest.summary },
+                  { label: "Add credit", field: previewField(manifest, "/requiredStatement/value"), value: manifest.requiredStatement?.value },
+                ])}
+              >
         <p className="text-xs uppercase tracking-[0.4em] opacity-60">Exhibition</p>
         <h2 className="text-3xl font-semibold sm:text-4xl">
-          <LocaleString>{manifest.label}</LocaleString>
+          <PreviewFieldText field={previewField(manifest, "/label")}>{manifest.label}</PreviewFieldText>
         </h2>
         {manifest.summary ? (
-          <LocaleString as="div" enableDangerouslySetInnerHTML className="text-lg leading-relaxed opacity-75">
+          <PreviewFieldText field={previewField(manifest, "/summary")} as="div" enableDangerouslySetInnerHTML className="text-lg leading-relaxed opacity-75">
             {manifest.summary}
-          </LocaleString>
+          </PreviewFieldText>
         ) : null}
         {manifest.requiredStatement ? (
           <div className="text-sm opacity-75">
             <div className="font-semibold">
-              <LocaleString>{manifest.requiredStatement.label}</LocaleString>
+              <PreviewFieldText field={previewField(manifest, "/requiredStatement/label")}>{manifest.requiredStatement.label}</PreviewFieldText>
             </div>
-            <LocaleString>{manifest.requiredStatement.value}</LocaleString>
+            <PreviewFieldText field={previewField(manifest, "/requiredStatement/value")}>{manifest.requiredStatement.value}</PreviewFieldText>
           </div>
         ) : null}
       </div>

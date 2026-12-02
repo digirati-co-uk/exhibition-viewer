@@ -1,3 +1,5 @@
+import { PreviewFieldText, usePreviewEditing } from "@/components/PreviewFields";
+import type { PreviewField } from "@/helpers/manifest-editor-preview";
 import type { MetadataItem } from "@iiif/presentation-3";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { twMerge } from "tailwind-merge";
@@ -5,6 +7,7 @@ import { type ResolvedAudioOptions } from "@/helpers/audio";
 import { formatAudioTime, showAudioControls, showInitialPlayButton } from "@/helpers/audio-playback";
 import { loadWaveformBars } from "@/helpers/audio-waveform";
 import { AudioArtwork } from "./AudioArtwork";
+import { AudioEditArea } from "./AudioEditArea";
 import { AudioCredit } from "./AudioCredit";
 import { AudioMutedGlyph, AudioPauseGlyph, AudioPlayGlyph, AudioReplayGlyph, AudioVolumeGlyph } from "./AudioIcons";
 import { AudioSeekSlider } from "./AudioSeekSlider";
@@ -28,6 +31,10 @@ export interface AudioPlayerProps {
    * The canvas' `requiredStatement`, revealed beneath the label when the controls open.
    */
   requiredStatement?: MetadataItem | null;
+  titleField?: PreviewField;
+  sourceField?: PreviewField;
+  waveformField?: PreviewField;
+  creditCanvasId?: string;
   /** Slide-driven activity (presentation). Omit to use on-screen visibility. */
   active?: boolean;
   /** A presentation traversal, including a loop back to this slide. */
@@ -52,12 +59,17 @@ export function AudioPlayer({
   waveformUrl,
   waveformValue,
   requiredStatement,
+  titleField,
+  sourceField,
+  waveformField,
+  creditCanvasId,
   active,
   activationId,
   className,
   artwork,
   onEnded,
 }: AudioPlayerProps) {
+  const editing = usePreviewEditing();
   const rootRef = useRef<HTMLDivElement>(null);
   const { state, mediaProps, toggle, seek, setVolume, toggleMute, retry, getProgress, isInView } = useAudioPlayer({
     duration,
@@ -132,6 +144,8 @@ export function AudioPlayer({
         }}
       />
 
+      {editing ? <AudioEditArea sourceField={sourceField} waveformField={options.showWaveform ? waveformField : undefined} /> : null}
+
       {state.hasStarted && state.status !== "error" ? (
         <button
           type="button"
@@ -162,8 +176,8 @@ export function AudioPlayer({
         aria-hidden={!controlsVisible}
         inert={!controlsVisible}
       >
-        {showTitle && title ? <div className="exv-audio-title">{title}</div> : null}
-        {requiredStatement ? <AudioCredit statement={requiredStatement} /> : null}
+        {showTitle && title ? <PreviewFieldText as="div" field={titleField} className="exv-audio-title">{title}</PreviewFieldText> : null}
+        {requiredStatement ? <AudioCredit statement={requiredStatement} canvasId={creditCanvasId} /> : null}
 
         {options.showWaveform ? (
           <AudioWaveform

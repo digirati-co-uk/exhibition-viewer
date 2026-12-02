@@ -1,10 +1,11 @@
+import { PreviewFieldText, previewField, usePreviewMarks } from "@/components/PreviewFields";
 import { BaseGridSection } from "@/components/shared/BaseGridSection";
 import { TableOfContents } from "@/components/shared/TableOfContents";
 import { type ScrollThemeOptions, useScrollTheme } from "@/theme/scroll-theme";
 import type { Manifest } from "@iiif/presentation-3";
 import type { CanvasNormalized, ManifestNormalized } from "@iiif/presentation-3-normalized";
 import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
-import { AtlasStoreProvider, LocaleString, useVault, useVaultSelector } from "react-iiif-vault";
+import { AtlasStoreProvider, useVault, useVaultSelector } from "react-iiif-vault";
 import { CanvasPreviewBlock } from "../CanvasPreviewBlock";
 
 export interface ScrollTitleBlockProps {
@@ -15,9 +16,14 @@ export interface ScrollTitleBlockProps {
 }
 
 export function ScrollTitleBlock({ manifest, index = 0, showTableOfContents }: ScrollTitleBlockProps) {
+  const marks = usePreviewMarks();
   const { titleBlock } = useScrollTheme();
   const vault = useVault();
-  const items = (manifest.items || []).map((item) => ({ label: vault.get(item)?.label }));
+  const items = (manifest.items || []).map((item) => ({
+    canvasId: item.id,
+    label: vault.get(item)?.label,
+    labelSource: { id: item.id, type: "Canvas" as const },
+  }));
   const firstItem = manifest.items?.[0];
   const firstCanvas = useVaultSelector(
     (_, vault) => (firstItem ? vault.get<CanvasNormalized>(firstItem) : undefined),
@@ -104,26 +110,31 @@ export function ScrollTitleBlock({ manifest, index = 0, showTableOfContents }: S
             : undefined
         }
       >
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-6"
+                {...marks.missing([
+                  { label: "Add summary", field: previewField(manifest, "/summary"), value: manifest.summary },
+                  { label: "Add credit", field: previewField(manifest, "/requiredStatement/value"), value: manifest.requiredStatement?.value },
+                ])}
+              >
           <p className="text-xs uppercase tracking-[0.4em] opacity-60">Exhibition</p>
           <h1 className="text-3xl font-semibold sm:text-4xl">
-            <LocaleString>{manifest.label}</LocaleString>
+            <PreviewFieldText field={previewField(manifest, "/label")}>{manifest.label}</PreviewFieldText>
           </h1>
           {manifest.summary ? (
-            <LocaleString
+            <PreviewFieldText field={previewField(manifest, "/summary")}
               as="div"
               enableDangerouslySetInnerHTML
               className={["text-lg leading-relaxed", hasLabel ? "opacity-75" : "opacity-100"].join(" ")}
             >
               {manifest.summary}
-            </LocaleString>
+            </PreviewFieldText>
           ) : null}
           {manifest.requiredStatement ? (
             <div className="text-sm opacity-75">
               <div className="font-semibold">
-                <LocaleString>{manifest.requiredStatement.label}</LocaleString>
+                <PreviewFieldText field={previewField(manifest, "/requiredStatement/label")}>{manifest.requiredStatement.label}</PreviewFieldText>
               </div>
-              <LocaleString>{manifest.requiredStatement.value}</LocaleString>
+              <PreviewFieldText field={previewField(manifest, "/requiredStatement/value")}>{manifest.requiredStatement.value}</PreviewFieldText>
             </div>
           ) : null}
         </div>
@@ -138,7 +149,12 @@ export function ScrollTitleBlock({ manifest, index = 0, showTableOfContents }: S
                 : "exv-scroll-table-of-contents rounded-2xl p-6 sm:p-8"
             }
           >
-            <TableOfContents instantNavigation items={items} treeLabel={manifest.summary || manifest.label} />
+            <TableOfContents
+              instantNavigation
+              items={items}
+              treeLabel={manifest.summary || manifest.label}
+              treeLabelField={previewField(manifest, manifest.summary ? "/summary" : "/label")}
+            />
           </div>
         ) : null}
       </div>

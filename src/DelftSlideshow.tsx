@@ -1,3 +1,4 @@
+import { PreviewFieldText, previewField, usePreviewMarks } from "@/components/PreviewFields";
 import type { Manifest } from "@iiif/presentation-3";
 import useEmblaCarousel from "embla-carousel-react";
 import { type CSSProperties, type ReactNode, Suspense } from "react";
@@ -50,6 +51,7 @@ interface DelftSlideshowProps {
 }
 
 export function DelftSlideshow(props: DelftSlideshowProps) {
+  const marks = usePreviewMarks();
   const vault = useExistingVault();
   const resolvedTheme = resolveThemeFromSources({
     manifest: props.manifest as any,
@@ -126,24 +128,29 @@ export function DelftSlideshow(props: DelftSlideshowProps) {
                 </div>
                 <div
                   className={`relative z-20 flex w-full max-w-3xl flex-col gap-6 p-6 sm:p-8 ${splashBackground ? "" : `backdrop-blur-md ${invertSplash ? "bg-black/25" : "bg-white/25"}`}`}
-                >
+
+                {...marks.missing([
+                  { label: "Add summary", field: previewField(props.manifest, "/summary"), value: props.manifest.summary },
+                  { label: "Add credit", field: previewField(props.manifest, "/requiredStatement/value"), value: props.manifest.requiredStatement?.value },
+                ])}
+              >
                   <p className="text-xs uppercase tracking-[0.4em] opacity-60">
                     {props.content?.exhibition || "Exhibition"}
                   </p>
                   <h1 className="text-3xl font-semibold sm:text-4xl">
-                    <LocaleString>{props.manifest.label}</LocaleString>
+                    <PreviewFieldText field={previewField(props.manifest, "/label")}>{props.manifest.label}</PreviewFieldText>
                   </h1>
                   {props.manifest.summary ? (
-                    <LocaleString as="div" enableDangerouslySetInnerHTML className="text-lg leading-relaxed opacity-75">
+                    <PreviewFieldText field={previewField(props.manifest, "/summary")} as="div" enableDangerouslySetInnerHTML className="text-lg leading-relaxed opacity-75">
                       {props.manifest.summary}
-                    </LocaleString>
+                    </PreviewFieldText>
                   ) : null}
                   {props.manifest.requiredStatement ? (
                     <div className="text-sm opacity-75">
                       <div className="font-semibold">
-                        <LocaleString>{props.manifest.requiredStatement.label}</LocaleString>
+                        <PreviewFieldText field={previewField(props.manifest, "/requiredStatement/label")}>{props.manifest.requiredStatement.label}</PreviewFieldText>
                       </div>
-                      <LocaleString>{props.manifest.requiredStatement.value}</LocaleString>
+                      <PreviewFieldText field={previewField(props.manifest, "/requiredStatement/value")}>{props.manifest.requiredStatement.value}</PreviewFieldText>
                     </div>
                   ) : null}
                 </div>

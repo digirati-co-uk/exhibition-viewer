@@ -1,3 +1,5 @@
+import { previewField } from "@/components/PreviewFields";
+import type { PreviewField } from "@/helpers/manifest-editor-preview";
 import { getValue } from "@iiif/helpers";
 import type { CanvasNormalized } from "@iiif/presentation-3-normalized";
 import { useMemo } from "react";
@@ -19,6 +21,9 @@ export interface AudioSlide {
   waveformUrl: string | null;
   waveformValue?: unknown;
   options: ResolvedAudioOptions;
+  titleField?: PreviewField;
+  sourceField?: PreviewField;
+  waveformField?: PreviewField;
   label: CanvasNormalized["label"];
   summary: CanvasNormalized["summary"];
   /** Non-empty `requiredStatement` of the canvas; rendered by the player, not by the layouts. */
@@ -61,10 +66,14 @@ export function useAudioSlide(
   const label = canvas.label || annotation?.label;
   const summary = canvas.summary || annotation?.summary;
 
+  const waveformResource = waveform?.id ? vault.get<{ id: string; type: string }>(waveform.id) : null;
   return {
+    sourceField: previewField(annotation, "/body", { canvasId: canvas.id, annotationId: annotation?.id }),
+    waveformField: previewField(waveformResource, waveform?.value != null ? "/value" : "/id", { canvasId: canvas.id }),
     src: media.url,
     duration: typeof media.duration === "number" && media.duration > 0 ? media.duration : undefined,
     title: (label && getValue(label)) || undefined,
+    titleField: previewField(canvas.label ? canvas : annotation, "/label", { canvasId: canvas.id }),
     waveformUrl: waveform?.id || null,
     waveformValue: waveform?.value,
     options,

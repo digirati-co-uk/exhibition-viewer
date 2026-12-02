@@ -1,3 +1,4 @@
+import { PreviewArea, PreviewFieldText, previewField, usePreviewMarks } from "@/components/PreviewFields";
 import { CloseIcon } from "@/components/icons/CloseIcon";
 import { ExhibitionDialog as Dialog } from "@/theme/exhibition-theme-context";
 import { getValue } from "@iiif/helpers";
@@ -5,7 +6,6 @@ import type { CanvasNormalized } from "@iiif/presentation-3-normalized";
 import { Suspense, lazy, useState } from "react";
 import { usePress } from "react-aria";
 import { type MediaStrategy, type SingleYouTubeVideo, useThumbnail } from "react-iiif-vault";
-import { LocaleString } from "react-iiif-vault";
 import { getYouTubeEmbedUrl } from "../../helpers/youtube";
 import { type AudioThemeOptions, isSoundStrategy } from "../../helpers/audio";
 import { AudioBlock } from "../audio/AudioBlock";
@@ -37,6 +37,7 @@ export function MediaBlock(props: MediaBlockProps) {
 }
 
 function VideoMediaBlock(props: MediaBlockProps) {
+  const marks = usePreviewMarks();
   const [isOpen, setIsOpen] = useState(false);
   const thumbnail = useThumbnail({ width: 1024, height: 1024 });
   const media = props.strategy.media as SingleYouTubeVideo;
@@ -67,6 +68,12 @@ function VideoMediaBlock(props: MediaBlockProps) {
         >
           <img className="h-full w-full object-cover" src={thumbnail?.id} alt={getValue(label) || "Media thumbnail"} />
         </button>
+        <PreviewArea
+          offers={[
+            { field: previewField(annotation, "/body", { canvasId: props.canvas.id, annotationId: annotation?.id }), label: "Video" },
+            { field: props.canvas.thumbnail?.[0] ? previewField(props.canvas, "/thumbnail/0") : undefined, label: "Poster" },
+          ]}
+        />
         {/* Sibling of the play button, never nested inside it. */}
         <CanvasMetadataPopup enabled={props.metadataPopup !== false} />
       </div>
@@ -88,6 +95,11 @@ function VideoMediaBlock(props: MediaBlockProps) {
           </button>
           <Dialog.Panel className="relative flex h-full w-full flex-col justify-center overflow-y-auto overflow-x-hidden rounded bg-InfoBlock text-InfoBlockText">
             <div className="relative w-full h-full flex-1">
+              <PreviewArea
+                offers={[
+                  { field: previewField(annotation, "/body", { canvasId: props.canvas.id, annotationId: annotation?.id }), label: "Video" },
+                ]}
+              />
               {media.type === "VideoYouTube" ? (
                 <iframe
                   title="YouTube video player"
@@ -113,16 +125,16 @@ function VideoMediaBlock(props: MediaBlockProps) {
               )}
             </div>
             {label || summary ? (
-              <div className="p-8 text-InfoBlockText">
+              <div className="p-8 text-InfoBlockText" {...marks.missingText(props.canvas, ["label", "summary"])}>
                 {label ? (
                   <h3 className="mb-2 uppercase">
-                    <LocaleString>{label}</LocaleString>
+                    <PreviewFieldText field={previewField(props.canvas?.label || !annotation?.label ? props.canvas : annotation, "/label", { canvasId: props.canvas?.id })}>{label}</PreviewFieldText>
                   </h3>
                 ) : null}
                 {summary ? (
-                  <LocaleString as="div" enableDangerouslySetInnerHTML>
+                  <PreviewFieldText field={previewField(props.canvas?.summary || !annotation?.summary ? props.canvas : annotation, "/summary", { canvasId: props.canvas?.id })} as="div" enableDangerouslySetInnerHTML>
                     {summary}
-                  </LocaleString>
+                  </PreviewFieldText>
                 ) : null}
               </div>
             ) : null}

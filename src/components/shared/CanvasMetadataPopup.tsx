@@ -1,18 +1,14 @@
+import { EditableResourceDetails } from "@/components/shared/EditableResourceDetails";
+import { usePreviewEditing, usePreviewOutlines } from "@/components/PreviewFields";
 import { CloseIcon } from "@/components/icons/CloseIcon";
 import { InfoIcon } from "@/components/icons/InfoIcon";
-import { getCanvasMetadataContent, hasCanvasMetadataContent } from "@/helpers/canvas-metadata";
+import { getCanvasMetadataContent, hasCanvasMetadataContent, metadataClasses } from "@/helpers/canvas-metadata";
 import { getValue } from "@iiif/helpers";
 import { Popover } from "@headlessui/react";
-import { LocaleString, Metadata, useCanvas } from "react-iiif-vault";
+import type { CanvasNormalized, ManifestNormalized } from "@iiif/presentation-3-normalized";
+import type { ReactNode } from "react";
+import { LocaleString, Metadata, useCanvas, useManifest } from "react-iiif-vault";
 import { twMerge } from "tailwind-merge";
-
-const metadataClasses = {
-  container: "w-full block [&>tbody]:block",
-  row: "flex flex-col py-1.5 w-full",
-  label: "w-full text-sm font-semibold mb-0.5 opacity-80",
-  value: "block w-full text-sm whitespace-pre-wrap [overflow-wrap:anywhere] [&_a]:underline [&_a:hover]:opacity-80",
-  empty: "opacity-60",
-};
 
 export interface CanvasMetadataPopupProps {
   /** Standard-enabled; only an explicit `false` hides the popup. */
@@ -37,12 +33,39 @@ export function CanvasMetadataPopup({
   fallbackLabel = "this slide",
 }: CanvasMetadataPopupProps) {
   const canvas = useCanvas();
-  const content = getCanvasMetadataContent(canvas as any);
-  const hasContent = enabled && hasCanvasMetadataContent(content);
+  return canvas ? <ResourceMetadataPopup resource={canvas} enabled={enabled} className={className} fallbackLabel={fallbackLabel} /> : null;
+}
+
+/** The exhibition's own fields. Visitors have no popup for these, so it only appears when everything is outlined. */
+export function ManifestMetadataPopup({ enabled = true }: { enabled?: boolean }) {
+  const manifest = useManifest();
+  const outlines = usePreviewOutlines();
+  return manifest && outlines && enabled ? (
+    <div className="exv-exhibition-edit">
+      <ResourceMetadataPopup
+        resource={manifest}
+        className="!static !h-auto !w-auto !px-3 !py-2 !text-xs !font-semibold shadow-lg"
+        fallbackLabel="this exhibition"
+        trigger="Exhibition details"
+      />
+    </div>
+  ) : null;
+}
+
+function ResourceMetadataPopup({ resource, enabled = true, className, fallbackLabel, trigger }: Omit<CanvasMetadataPopupProps, "decorativeFallback"> & {
+  resource: CanvasNormalized | ManifestNormalized;
+  trigger?: ReactNode;
+}) {
+  const editing = usePreviewEditing();
+  const outlines = usePreviewOutlines();
+  const content = getCanvasMetadataContent(resource as any);
+  // With everything outlined, every resource has one, including those visitors would see no button for.
+  const hasContent = enabled && (outlines || hasCanvasMetadataContent(content));
 
   if (!hasContent) return null;
 
-  const name = getValue(canvas?.label) || fallbackLabel;
+  const name = getValue(resource.label) || fallbackLabel;
+  const isManifest = resource.type === "Manifest";
 
   return (
     <Popover className="contents">
@@ -54,7 +77,7 @@ export function CanvasMetadataPopup({
           className
         )}
       >
-        <InfoIcon />
+        {trigger || <InfoIcon />}
       </Popover.Button>
       <Popover.Panel
         focus
@@ -70,12 +93,17 @@ export function CanvasMetadataPopup({
         }}
         role="dialog"
         aria-label={`Information about ${name}`}
-        className="exhibition-metadata-panel absolute right-3 top-16 z-30 max-h-[calc(100%-5rem)] w-[min(24rem,calc(100%-1.5rem))] overflow-y-auto rounded bg-InfoBlock p-4 text-sm text-InfoBlockText shadow-lg [overflow-wrap:anywhere]"
+        className={twMerge(
+          "exhibition-metadata-panel absolute right-3 top-16 z-30 max-h-[calc(100%-5rem)] w-[min(24rem,calc(100%-1.5rem))] overflow-y-auto rounded bg-InfoBlock p-4 text-sm text-InfoBlockText shadow-lg [overflow-wrap:anywhere]",
+          isManifest && "bottom-full left-0 right-auto top-auto mb-2 max-h-[min(70vh,32rem)] w-[min(24rem,calc(100vw-1.5rem))]",
+        )}
       >
         {({ close }) => (
           <>
             <div className="mb-2 flex items-start justify-between gap-3">
-              <h2 className="m-0 text-base font-semibold">Information</h2>
+              <h2 className="m-0 text-base font-semibold">
+                {editing ? (isManifest ? "Exhibition details" : "Slide details") : "Information"}
+              </h2>
               <button
                 type="button"
                 aria-label="Close information"
@@ -86,33 +114,39 @@ export function CanvasMetadataPopup({
               </button>
             </div>
             <div className="grid gap-3">
-              {content.metadata.length ? (
-                <Metadata allowHtml classes={metadataClasses} metadata={content.metadata} showEmptyMessage={false} />
-              ) : null}
-              {content.rights ? (
-                <div>
-                  <h3 className="m-0 text-sm font-semibold opacity-80">Rights</h3>
-                  {/^https?:\/\//i.test(content.rights) ? (
-                    <a className="underline" href={content.rights} rel="noreferrer noopener" target="_blank">
-                      {content.rights}
-                    </a>
-                  ) : (
-                    <span>{content.rights}</span>
-                  )}
-                </div>
-              ) : null}
-              {content.requiredStatement ? (
-                <div>
-                  {content.requiredStatement.label ? (
-                    <h3 className="m-0 text-sm font-semibold opacity-80">
-                      <LocaleString>{content.requiredStatement.label}</LocaleString>
-                    </h3>
+              {editing ? (
+                <EditableResourceDetails resource={resource} />
+              ) : (
+                <>
+                  {content.metadata.length ? (
+                    <Metadata allowHtml classes={metadataClasses} metadata={content.metadata} showEmptyMessage={false} />
                   ) : null}
-                  <LocaleString as="div" enableDangerouslySetInnerHTML>
-                    {content.requiredStatement.value}
-                  </LocaleString>
-                </div>
-              ) : null}
+                  {content.rights ? (
+                    <div>
+                      <h3 className="m-0 text-sm font-semibold opacity-80">Rights</h3>
+                      {/^https?:\/\//i.test(content.rights) ? (
+                        <a className="underline" href={content.rights} rel="noreferrer noopener" target="_blank">
+                          {content.rights}
+                        </a>
+                      ) : (
+                        <span>{content.rights}</span>
+                      )}
+                    </div>
+                  ) : null}
+                  {content.requiredStatement ? (
+                    <div>
+                      {content.requiredStatement.label ? (
+                        <h3 className="m-0 text-sm font-semibold opacity-80">
+                          <LocaleString>{content.requiredStatement.label}</LocaleString>
+                        </h3>
+                      ) : null}
+                      <LocaleString as="div" enableDangerouslySetInnerHTML>
+                        {content.requiredStatement.value}
+                      </LocaleString>
+                    </div>
+                  ) : null}
+                </>
+              )}
             </div>
           </>
         )}

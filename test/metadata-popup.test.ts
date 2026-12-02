@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   getCanvasMetadataContent,
+  getPresentableMetadataRows,
   hasCanvasMetadataContent,
   resolveMetadataPopupEnabled,
 } from "../src/helpers/canvas-metadata";
@@ -83,6 +84,15 @@ describe("canvas metadata content", () => {
     expect(content.rights).toBe("https://creativecommons.org/licenses/by/4.0/");
     expect(content.requiredStatement?.value).toEqual({ en: ["Leeds Library"] });
     expect(hasCanvasMetadataContent(content)).toBe(true);
+  });
+
+  test("preserves original row indexes for edit targets after filtering empty rows", () => {
+    const rows = getPresentableMetadataRows([
+      { label: { en: [" "] }, value: {} },
+      { label: { en: ["Date"] }, value: { en: ["1900"] } },
+    ]);
+
+    expect(rows).toEqual([{ index: 1, label: { en: ["Date"] }, value: { en: ["1900"] } }]);
   });
 
   test("rights and required statements do not make an empty metadata popup visible", () => {

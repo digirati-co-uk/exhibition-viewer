@@ -1,8 +1,10 @@
+import { PreviewFieldText, previewField, usePreviewMarks } from "@/components/PreviewFields";
+import { CanvasMetadataPopup, ManifestMetadataPopup } from "@/components/shared/CanvasMetadataPopup";
 import type { Manifest } from "@iiif/presentation-3";
 import type { CanvasNormalized } from "@iiif/presentation-3-normalized";
 import type { Vault } from "@iiif/helpers/vault";
 import { useRef } from "react";
-import { LocaleString, useExistingVault, useManifest, useVaultSelector } from "react-iiif-vault";
+import { useExistingVault, useManifest, useVaultSelector } from "react-iiif-vault";
 import { Provider } from "./components/Provider";
 import { BaseGridSection } from "./components/shared/BaseGridSection";
 import { ScrollImageBlock } from "./components/scroll/ScrollImageBlock";
@@ -156,6 +158,7 @@ function ScrollExhibitionContents({
         className={`exv-scroll w-full min-h-[var(--exv-screen,100vh)] ${getThemeClassName(resolvedTheme.preset)}`}
         style={getThemeCssVariables(resolvedTheme)}
       >
+        <ManifestMetadataPopup enabled={resolvedOptions.metadataPopup} />
         {showTopBar ? (
           <ScrollProgressBar
             containerRef={containerRef}
@@ -191,7 +194,7 @@ function ScrollExhibitionContents({
               empty: ({ index, canvas }) => (
                 <ScrollEmptySection
                   id={getCanvasNavigationId(index + canvasIndexOffset)}
-                  label={canvas.label}
+                  canvas={canvas}
                   placeholder={showEmptySections ? content.emptySection : null}
                 />
               ),
@@ -264,17 +267,19 @@ function ScrollImageSection({ canvas, index, objectLinks }: {
 }
 
 /** Canvases with nothing to paint. Viewers get an invisible anchor so contents links and navigation still resolve. */
-function ScrollEmptySection({ id, label, placeholder }: {
+function ScrollEmptySection({ id, canvas, placeholder }: {
   id: string;
-  label: CanvasNormalized["label"];
+  canvas: CanvasNormalized;
   placeholder: string | null;
 }) {
+  const marks = usePreviewMarks();
   if (!placeholder) return <div id={id} data-step-id={id} aria-hidden="true" />;
 
   return (
-    <BaseGridSection id={id} className="bg-InfoBlock px-6 py-12 text-InfoBlockText sm:px-10">
-      <div className="mx-auto w-full max-w-4xl">
-        <LocaleString as="h2" className="text-xl font-semibold">{label}</LocaleString>
+    <BaseGridSection id={id} className={`${marks.editing ? "relative " : ""}bg-InfoBlock px-6 py-12 text-InfoBlockText sm:px-10`}>
+      {marks.editing ? <CanvasMetadataPopup /> : null}
+      <div className="mx-auto w-full max-w-4xl" {...marks.missingText(canvas, ["label"])}>
+        <PreviewFieldText as="h2" field={previewField(canvas, "/label")} className="text-xl font-semibold">{canvas.label}</PreviewFieldText>
         <p className="mt-2 opacity-75">{placeholder}</p>
       </div>
     </BaseGridSection>

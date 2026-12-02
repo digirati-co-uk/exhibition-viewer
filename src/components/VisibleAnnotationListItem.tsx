@@ -1,7 +1,7 @@
+import { PreviewFieldText, previewField, usePreviewMarks } from "@/components/PreviewFields";
 import type { Canvas } from "@iiif/presentation-3";
 import type { CanvasNormalized } from "@iiif/presentation-3-normalized";
 import { useEffect, useRef } from "react";
-import { LocaleString } from "react-iiif-vault";
 import { twMerge } from "tailwind-merge";
 import type { ExhibitionStep } from "../helpers/exhibition-store";
 import { useStepDetails } from "../helpers/use-step-details";
@@ -21,9 +21,12 @@ export function VisibleAnnotationsListingItem({
   hoverProps: any;
   goToStep?: (step: number) => void;
 }) {
-  const { label, summary, isActive, showBody, showSummary, toShow } = useStepDetails(canvas, step);
+  const { label, summary, isActive, showBody, showSummary, toShow, labelField, summaryField, bodyContext } = useStepDetails(canvas, step);
 
   const itemRef = useRef<HTMLDivElement>(null);
+  const marks = usePreviewMarks();
+  // The whole item opens its tour stop, so its text gets pencils instead of taking over the click.
+  const linked = Boolean(goToStep) || undefined;
 
   useEffect(() => {
     if (goToStep && index === stepIndex && itemRef.current) {
@@ -39,6 +42,10 @@ export function VisibleAnnotationsListingItem({
       data-step-id={index}
       ref={itemRef}
       {...hoverProps}
+      {...marks.missing([
+        { label: "Add title", field: labelField, value: label },
+        ...(toShow?.length ? [] : [{ label: "Add summary", field: summaryField, value: summary }]),
+      ])}
       className="annotation-list-item cursor-pointer"
       onClick={() => goToStep?.(index)}
       role={goToStep ? "button" : undefined}
@@ -51,15 +58,15 @@ export function VisibleAnnotationsListingItem({
         }
       } : undefined}
     >
-      <LocaleString
+      <PreviewFieldText field={labelField} linked={linked}
         as="h3"
         className={twMerge("text-semibold hover:hover:underline", index === stepIndex ? "text-AnnotationSelected" : "")}
       >
         {label}
-      </LocaleString>
-      <LocaleString as="div" className="annotation-summary whitespace-pre-wrap text-sm" enableDangerouslySetInnerHTML>
+      </PreviewFieldText>
+      <PreviewFieldText field={summaryField} linked={linked} as="div" className="annotation-summary whitespace-pre-wrap text-sm" enableDangerouslySetInnerHTML>
         {summary}
-      </LocaleString>
+      </PreviewFieldText>
       {showBody && toShow
         ? (toShow || []).map((body, n) => {
             if (body.type === "TextualBody") {
@@ -72,7 +79,7 @@ export function VisibleAnnotationsListingItem({
                   )}
                   key={n}
                 >
-                  <LocaleString enableDangerouslySetInnerHTML>{body.value}</LocaleString>
+                  <PreviewFieldText field={previewField(body, "/value", { ...bodyContext, language: body.language })} linked={linked} enableDangerouslySetInnerHTML>{body.value}</PreviewFieldText>
                 </div>
               );
             }

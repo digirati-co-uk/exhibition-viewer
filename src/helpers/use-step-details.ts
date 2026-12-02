@@ -1,7 +1,11 @@
-import type { Canvas } from "@iiif/presentation-3";
+import type { Annotation, Canvas, ContentResource } from "@iiif/presentation-3";
 import type { CanvasNormalized } from "@iiif/presentation-3-normalized";
-import { useIIIFLanguage } from "react-iiif-vault";
+import { useContext } from "react";
+import { useIIIFLanguage, useVaultSelector } from "react-iiif-vault";
+import { PreviewFieldSelection, previewField } from "../components/PreviewFields";
 import type { ExhibitionStep } from "./exhibition-store";
+
+const NO_BODIES: any[] = [];
 
 function asLanguageString(value: string, language?: string) {
   return { [language || "none"]: [value] };
@@ -47,23 +51,42 @@ export function useStepDetails(
 
   const isActive = step?.canvasId === canvas.id;
   const region = step?.region;
-  const bodies = step?.body || [];
+  // Tour steps copy their text. An editor preview reads it live; a published exhibition uses the copy.
+  const live = useContext(PreviewFieldSelection) !== null;
+  const storedOwner = useVaultSelector((_, vault) =>
+    live && step?.annotationId ? vault.get<Annotation>({ id: step.annotationId, type: "Annotation" }) : null,
+  [live, step?.annotationId]);
+  // The selector catches up an effect later than a change of step, so ignore the previous step's annotation.
+  const owner = storedOwner?.id === step?.annotationId ? storedOwner : null;
+  const bodies: any[] = useVaultSelector((_, vault) =>
+    live ? (step?.body || NO_BODIES).map((body) => (body.id ? vault.get<ContentResource>(body.id) || body : body)) : step?.body || NO_BODIES,
+  [live, step?.body]);
+  const bodyContext = {
+    canvasId: canvas.id,
+    annotationId: step?.behaviorAnnotationId ?? step?.annotationId ?? undefined,
+  };
   const textualBodies = region
     ? bodies.filter((t) => t.type === "TextualBody")
     : [];
+  const label = region ? (owner ? owner.label : step?.label) : canvas.label;
+  const summary = region ? (owner ? owner.summary : step?.summary) : canvas.summary;
   const showSummary =
     Boolean(canvas.summary && (isLeft || isRight || isBottom || isTop)) ||
-    (isActive && region && step.label) ||
+    (isActive && region && label) ||
     (region && textualBodies.length > 0);
 
-  const label = region ? step?.label : canvas.label;
-  const summary = region ? step?.summary : canvas.summary;
   const h2Body =
     !label && !summary && bodies.length === 1 && bodies[0]?.type === "TextualBody"
       ? splitHtmlH2((bodies[0] as any).value || "")
       : null;
   const resolvedLabel = h2Body?.title ? asLanguageString(h2Body.title, (bodies[0] as any)?.language) : label;
   const resolvedSummary = h2Body ? asLanguageString(h2Body.summary, (bodies[0] as any)?.language) : summary;
+
+  const annotation = step?.annotationId ? { id: step.annotationId, type: "Annotation" } : null;
+  const source = region ? annotation : canvas;
+  const splitBodyField = h2Body && previewField(bodies[0], "/value", bodyContext);
+  const labelField = h2Body ? splitBodyField || undefined : previewField(source, "/label", bodyContext);
+  const summaryField = h2Body ? splitBodyField || undefined : previewField(source, "/summary", bodyContext);
 
   const showBody = !(resolvedLabel && resolvedSummary);
   const toShow = showBody
@@ -74,6 +97,9 @@ export function useStepDetails(
 
   return {
     isActive,
+    labelField,
+    summaryField,
+    bodyContext,
     label: resolvedLabel,
     summary: resolvedSummary,
     showSummary,

@@ -1,3 +1,5 @@
+import { useAtlasEditing } from "@/components/shared/AtlasEditTargets";
+import { PreviewFieldText, previewField, usePreviewMarks } from "@/components/PreviewFields";
 import { CloseIcon } from "@/components/icons/CloseIcon";
 import { HTMLPortal, type DefaultPresetOptions, type Preset, type Runtime } from "@atlas-viewer/atlas";
 import { ExhibitionDialog as Dialog } from "@/theme/exhibition-theme-context";
@@ -5,7 +7,6 @@ import { getValue } from "@iiif/helpers";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useHover } from "react-aria";
 import { CanvasContext, CanvasPanel, useCanvas, useVault } from "react-iiif-vault";
-import { LocaleString } from "react-iiif-vault";
 import { twMerge } from "tailwind-merge";
 import invariant from "tiny-invariant";
 import { useStore } from "zustand";
@@ -85,6 +86,7 @@ function CanvasPreviewBlockInner({
   const metadataPopupEnabled = resolveMetadataPopupEnabled(metadataPopup, scrollTheme?.metadataPopup);
   const [isOpen, setIsOpen] = useState(false);
   const vault = useVault();
+  const marks = usePreviewMarks();
   const canvas = useCanvas();
   const markerStyle: TourMarkerStyle = canvas?.behavior?.includes("tour-marker-pin") ? "pin" : "circle";
   const store = useMemo(
@@ -191,6 +193,13 @@ function CanvasPreviewBlockInner({
   const compactModal = Boolean(
     canvas.label && !canvas.summary && !canvas.seeAlso?.length && steps.length === 0 && !objectLink
   );
+  const inlineTargets = useAtlasEditing({ canvasId: canvas.id, width: canvas.width, height: canvas.height, regions: highlights });
+  const dialogTargets = useAtlasEditing({
+    canvasId: canvas.id,
+    width: canvas.width,
+    height: canvas.height,
+    regions: steps.map((step) => ({ annotationId: step.annotationId, selector: step.region?.selector })),
+  });
 
   const containerStyle = useMemo(
     () => ({
@@ -249,7 +258,7 @@ function CanvasPreviewBlockInner({
           disablePopup
             ? undefined
             : (event) => {
-                if (event.key === "Enter" || event.key === " ") {
+                if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
                   event.preventDefault();
                   openPreview(event);
                 }
@@ -277,6 +286,7 @@ function CanvasPreviewBlockInner({
           >
             <CanvasPanel.RenderCanvas strategies={["images"]} enableSizes={false}>
               <Highlights overlays={highlightOverlays} />
+              {inlineTargets}
             </CanvasPanel.RenderCanvas>
           </CanvasPanel.Viewer>
         </Hookable>
@@ -288,11 +298,11 @@ function CanvasPreviewBlockInner({
           <div className="image-caption-inline inline-flex p-1 rounded-sm max-w-[calc(100%_-_1rem)] flex-col gap-0.5 px-2 text-ImageCaption bg-ImageCaptionBackground backdrop-blur-md">
             {canvas.label ? (
               <Hookable type="localeStringEditor" property="label" resource={canvas}>
-                <LocaleString>{canvas.label}</LocaleString>
+                <PreviewFieldText field={previewField(canvas, "/label")}>{canvas.label}</PreviewFieldText>
               </Hookable>
             ) : null}
             {canvas.requiredStatement ? (
-              <LocaleString className="opacity-80">{canvas.requiredStatement.value}</LocaleString>
+              <PreviewFieldText field={previewField(canvas, "/requiredStatement/value")} className="opacity-80">{canvas.requiredStatement.value}</PreviewFieldText>
             ) : null}
           </div>
         </div>
@@ -466,20 +476,21 @@ function CanvasPreviewBlockInner({
                         }
                         return null;
                       })}
+                      {dialogTargets}
                     </CanvasPanel.RenderCanvas>
                   </CanvasPanel.Viewer>
                 ) : null}
                 {compactModal ? (
                   <div className="absolute bottom-0 left-0 right-0 z-20 bg-InfoBlock px-8 py-4 pr-24 text-InfoBlockText">
                     <Hookable type="localeStringEditor" property="label" resource={canvas}>
-                      <LocaleString as="h2" className="font-mono delft-title">
+                      <PreviewFieldText field={previewField(canvas, "/label")} {...marks.missingText(canvas, ["summary"])} as="h2" className="font-mono delft-title">
                         {canvas.label}
-                      </LocaleString>
+                      </PreviewFieldText>
                     </Hookable>
                     {canvas.requiredStatement ? (
-                      <LocaleString as="div" className="annotation-summary mt-1 text-sm">
+                      <PreviewFieldText field={previewField(canvas, "/requiredStatement/value")} as="div" className="annotation-summary mt-1 text-sm">
                         {canvas.requiredStatement.value}
-                      </LocaleString>
+                      </PreviewFieldText>
                     ) : null}
                   </div>
                 ) : null}
@@ -487,22 +498,22 @@ function CanvasPreviewBlockInner({
               {compactModal ? null : (
                 <div className="z-10 max-h-[40vh] w-full overflow-y-auto text-InfoBlockText lg:order-1 lg:max-h-[100vh] lg:max-w-md">
                   {canvas.label || canvas.summary || canvas.seeAlso?.length ? (
-                    <div className="mb-4 bg-InfoBlock text-InfoBlockText px-8">
+                    <div className="mb-4 bg-InfoBlock text-InfoBlockText px-8" {...marks.missingText(canvas, ["label", "summary"])}>
                       <div>
                         <Hookable type="localeStringEditor" property="label" resource={canvas}>
-                          <LocaleString as="h2" className="sticky top-0 bg-InfoBlock pb-4 pt-6 font-mono delft-title">
+                          <PreviewFieldText field={previewField(canvas, "/label")} as="h2" className="sticky top-0 bg-InfoBlock pb-4 pt-6 font-mono delft-title">
                             {canvas.label}
-                          </LocaleString>
+                          </PreviewFieldText>
                         </Hookable>
                         <Hookable type="localeStringEditor" property="summary" resource={canvas}>
-                          <LocaleString className="whitespace-pre-wrap" enableDangerouslySetInnerHTML>
+                          <PreviewFieldText field={previewField(canvas, "/summary")} className="whitespace-pre-wrap" enableDangerouslySetInnerHTML>
                             {canvas.summary}
-                          </LocaleString>
+                          </PreviewFieldText>
                         </Hookable>
                       </div>
                       {canvas.requiredStatement && (
                         <div className="mt-8 text-sm opacity-60">
-                          <LocaleString>{canvas.requiredStatement.value}</LocaleString>
+                          <PreviewFieldText field={previewField(canvas, "/requiredStatement/value")}>{canvas.requiredStatement.value}</PreviewFieldText>
                         </div>
                       )}
                       {canvas.seeAlso?.length ? <RenderSeeAlso resource={canvas.seeAlso[0]} /> : null}

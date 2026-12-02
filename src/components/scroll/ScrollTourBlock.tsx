@@ -1,3 +1,4 @@
+import { PreviewFieldText, previewField, usePreviewMarks } from "@/components/PreviewFields";
 import { createExhibitionStore } from "@/helpers/exhibition-store";
 import type { ExhibitionStep } from "@/helpers/exhibition-store";
 import { formatScrollContent, useScrollContent } from "@/helpers/scroll-content";
@@ -9,7 +10,7 @@ import { useScrollTheme } from "@/theme/scroll-theme";
 import type { Runtime } from "@atlas-viewer/atlas";
 import type { CanvasNormalized } from "@iiif/presentation-3-normalized";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { LocaleString, useAtlasStore, useCanvas, useVault, useViewportTour } from "react-iiif-vault";
+import { useAtlasStore, useCanvas, useVault, useViewportTour } from "react-iiif-vault";
 import { useStore } from "zustand";
 import { CanvasPreviewBlock, type CanvasPreviewBlockProps } from "../CanvasPreviewBlock";
 import { NextIcon } from "../icons/NextIcon";
@@ -44,6 +45,7 @@ export function ScrollTourBlock(props: ScrollTourBlockProps) {
 }
 
 function ScrollDrivenTourBlock(props: ScrollTourBlockProps) {
+  const marks = usePreviewMarks();
   const vault = useVault();
   const canvas = useCanvas();
   const {
@@ -156,7 +158,7 @@ function ScrollDrivenTourBlock(props: ScrollTourBlockProps) {
   if (!canvas) return null;
 
   return (
-    <div id={props.id} ref={container} className="bg-slate-500 text-black min-h-[var(--exv-screen,100vh)] relative">
+    <div {...marks.section(canvas)} id={props.id} ref={container} className="bg-slate-500 text-black min-h-[var(--exv-screen,100vh)] relative">
       <div ref={ref} className="image z-10 h-[var(--exv-screen,100vh)] sticky top-0 pointer-events-none">
         {shouldMount ?
           <CanvasPreviewBlock
@@ -197,6 +199,7 @@ function ScrollDrivenTourBlock(props: ScrollTourBlockProps) {
 }
 
 function NonLinearScrollTourBlock(props: ScrollTourBlockProps) {
+  const marks = usePreviewMarks();
   const {
     tourBlock: { viewerBackground },
   } = useScrollTheme();
@@ -204,6 +207,7 @@ function NonLinearScrollTourBlock(props: ScrollTourBlockProps) {
 
   return (
     <section
+      {...marks.section(props.canvas)}
       id={props.id || `${props.index}`}
       ref={ref}
       className="relative h-[var(--exv-screen,100vh)] overflow-hidden bg-ViewerBackground text-InfoBlockText"
@@ -222,6 +226,7 @@ function NonLinearScrollTourBlock(props: ScrollTourBlockProps) {
 }
 
 function ManualScrollTourBlock(props: ScrollTourBlockProps) {
+  const marks = usePreviewMarks();
   const vault = useVault();
   const canvas = useCanvas();
   const content = useScrollContent();
@@ -263,6 +268,7 @@ function ManualScrollTourBlock(props: ScrollTourBlockProps) {
 
   return (
     <ScrollPanelSection
+      attributes={marks.section(canvas)}
       id={props.id || `${props.index}`}
       panelWidth="24rem"
       onViewerUnmount={dropRuntime}
@@ -283,18 +289,18 @@ function ManualScrollTourBlock(props: ScrollTourBlockProps) {
         />
       )}
     >
-      <div className="mb-6">
+      <div className="mb-6" {...marks.missingText(canvas, ["label", "summary"])}>
         <div className="font-mono text-xs uppercase tracking-[0.16em] opacity-60">{content.manualTour}</div>
-        <LocaleString as="h2" className="mt-2 text-2xl font-semibold leading-tight">
+        <PreviewFieldText field={previewField(canvas, "/label")} as="h2" className="mt-2 text-2xl font-semibold leading-tight">
           {canvas.label}
-        </LocaleString>
+        </PreviewFieldText>
         {canvas.summary ? (
-          <LocaleString
+          <PreviewFieldText field={previewField(canvas, "/summary")}
             className={["mt-3 block text-sm leading-relaxed", hasCanvasLabel ? "opacity-75" : ""].join(" ")}
             enableDangerouslySetInnerHTML
           >
             {canvas.summary}
-          </LocaleString>
+          </PreviewFieldText>
         ) : null}
       </div>
 
@@ -349,32 +355,39 @@ function ManualScrollTourBlock(props: ScrollTourBlockProps) {
 }
 
 function ManualTourStep({ step }: { step: ExhibitionStep }) {
+  const marks = usePreviewMarks();
   const canvas = useCanvas()!;
   const content = useScrollContent();
-  const { label, summary, showBody, toShow } = useStepDetails(canvas, step);
+  const { label, summary, showBody, toShow, labelField, summaryField, bodyContext } = useStepDetails(canvas, step);
   const hasLabel = Boolean(label);
 
   return (
-    <article className="flex flex-col gap-4">
+    <article
+      className="flex flex-col gap-4"
+      {...marks.missing([
+        { label: "Add title", field: labelField, value: label },
+        ...(toShow.length ? [] : [{ label: "Add summary", field: summaryField, value: summary }]),
+      ])}
+    >
       <div className="font-mono text-xs uppercase tracking-[0.16em] opacity-50">{content.tourStop}</div>
-      <LocaleString as="h3" className="text-xl font-semibold leading-tight">
+      <PreviewFieldText field={labelField} as="h3" className="text-xl font-semibold leading-tight">
         {label}
-      </LocaleString>
+      </PreviewFieldText>
       {summary ? (
-        <LocaleString
+        <PreviewFieldText field={summaryField}
           as="div"
           className={["text-sm leading-relaxed", hasLabel ? "opacity-75" : ""].join(" ")}
           enableDangerouslySetInnerHTML
         >
           {summary}
-        </LocaleString>
+        </PreviewFieldText>
       ) : null}
       {showBody && toShow
         ? (toShow || []).map((body, n) => {
             if (body.type === "TextualBody") {
               return (
                 <div className="prose-sm exhibition-html opacity-90" key={n}>
-                  <LocaleString enableDangerouslySetInnerHTML>{body.value}</LocaleString>
+                  <PreviewFieldText field={previewField(body, "/value", { ...bodyContext, language: body.language })} enableDangerouslySetInnerHTML>{body.value}</PreviewFieldText>
                 </div>
               );
             }

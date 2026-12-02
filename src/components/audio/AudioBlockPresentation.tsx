@@ -1,10 +1,10 @@
+import { PreviewFieldText, previewField, usePreviewMarks } from "@/components/PreviewFields";
 import { BaseSlide, type BaseSlideProps } from "@/components/shared/BaseSlide";
 import { CanvasMetadataPopup } from "@/components/shared/CanvasMetadataPopup";
 import { getFloatingFromBehaviours } from "@/helpers/exhibition";
 import { useExhibition, useExhibitionStep } from "@/helpers/exhibition-store";
 import { useStepDetails } from "@/helpers/use-step-details";
 import type { FloatingPosition } from "@/theme/exhibition-theme";
-import { LocaleString } from "react-iiif-vault";
 import { twMerge } from "tailwind-merge";
 import { AudioPlayer } from "./AudioPlayer";
 import type { AudioBlockProps } from "./AudioBlock";
@@ -27,6 +27,7 @@ const floatingPositionClass: Record<FloatingPosition, string> = {
  * Label/summary placement mirrors the image slide layout. The required statement appears beneath the player label when its controls open, so the panel deliberately does not repeat it.
  */
 export function AudioBlockPresentation(props: BaseSlideProps & Omit<AudioBlockProps, "id" | "scrollEnabled">) {
+  const marks = usePreviewMarks();
   const step = useExhibitionStep();
   const exhibition = useExhibition();
   const active = step?.canvasId === props.canvas.id;
@@ -56,6 +57,10 @@ export function AudioBlockPresentation(props: BaseSlideProps & Omit<AudioBlockPr
             src={slide.src}
             duration={slide.duration}
             title={slide.title}
+            titleField={slide.titleField}
+            sourceField={slide.sourceField}
+            waveformField={slide.waveformField}
+            creditCanvasId={props.canvas.id}
             showTitle={!showSummary}
             options={slide.options}
             waveformUrl={slide.waveformUrl}
@@ -72,6 +77,7 @@ export function AudioBlockPresentation(props: BaseSlideProps & Omit<AudioBlockPr
 
         {showSummary ? (
           <div
+            {...marks.missingText(props.canvas, ["label", "summary"])}
             className={twMerge(
               "cut-corners flex flex-col bg-InfoBlock text-InfoBlockText p-5 md:w-1/3",
               (isBottom || isTop) && "w-full md:w-full",
@@ -81,12 +87,12 @@ export function AudioBlockPresentation(props: BaseSlideProps & Omit<AudioBlockPr
             )}
           >
             <div className="text-m mb-4 min-w-0 font-mono delft-title">
-              <LocaleString>{label}</LocaleString>
+              <PreviewFieldText field={previewField(props.canvas, "/label")}>{label}</PreviewFieldText>
             </div>
             <div className="exhibition-info-block overflow-y-auto">
-              <LocaleString enableDangerouslySetInnerHTML className="whitespace-pre-wrap">
+              <PreviewFieldText field={previewField(props.canvas, "/summary")} enableDangerouslySetInnerHTML className="whitespace-pre-wrap">
                 {summary}
-              </LocaleString>
+              </PreviewFieldText>
             </div>
           </div>
         ) : null}

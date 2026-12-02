@@ -1,0 +1,236 @@
+/*
+ * Editing affordances for the preview routes. Controls are drawn in an overlay, so content keeps its published
+ * layout. The host sets --exv-edit-accent to match itself.
+ */
+
+:root {
+  --exv-edit-accent: #0284c7;
+}
+
+html[data-iiif-editing] [data-iiif-editable]:not([data-iiif-linked], [data-iiif-area]) {
+  cursor: pointer;
+}
+
+[data-iiif-editable]:focus-visible {
+  outline: 2px solid var(--exv-edit-accent);
+  outline-offset: 2px;
+}
+
+.exv-edit-area {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/*
+ * Tour steps are transparent screens that scroll past, over an image layer that ignores the pointer. While editing,
+ * the steps let it through and text behind them accepts it, so a caption can be reached whenever it can be seen.
+ */
+html[data-iiif-editing] :is([data-annotation-list], [data-scroll-tour-step]) {
+  pointer-events: none;
+}
+
+html[data-iiif-editing] [data-scroll-tour-step] > * {
+  pointer-events: auto;
+}
+
+html[data-iiif-editing] [data-iiif-editable]:not([data-iiif-area]) {
+  pointer-events: auto;
+}
+
+/* Unless they are on a slide or panel that is not showing. */
+html[data-iiif-editing] [inert] [data-iiif-editable] {
+  pointer-events: none;
+}
+
+.exv-overlay {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font: 600 11px/1 system-ui, sans-serif;
+  pointer-events: none;
+  z-index: 2147483647;
+}
+
+.exv-overlay::backdrop {
+  display: none;
+}
+
+.exv-frame {
+  position: fixed;
+  box-sizing: content-box;
+  border-radius: 3px;
+  outline: 1px dashed color-mix(in srgb, var(--exv-edit-accent) 75%, transparent);
+  outline-offset: 2px;
+}
+
+.exv-frame[data-tone="hover"] {
+  outline: 2px solid var(--exv-edit-accent);
+}
+
+/* The field being edited: the accent and a wide, soft glow of it. */
+.exv-frame[data-tone="active"] {
+  outline: 2px solid var(--exv-edit-accent);
+  box-shadow:
+    0 0 18px 6px color-mix(in srgb, var(--exv-edit-accent) 75%, transparent),
+    0 0 52px 18px color-mix(in srgb, var(--exv-edit-accent) 50%, transparent);
+}
+
+/* Images and media are outlined from inside and never tinted. */
+.exv-frame[data-cover] {
+  outline-offset: -2px;
+}
+
+.exv-frame[data-cover][data-tone="active"] {
+  outline-offset: -2px;
+  box-shadow: inset 0 0 40px 6px color-mix(in srgb, var(--exv-edit-accent) 65%, transparent);
+}
+
+/* Positioned by its top right corner. */
+.exv-toolbar,
+.exv-menu {
+  position: fixed;
+  translate: -100% 0;
+  pointer-events: auto;
+}
+
+.exv-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  padding: 0 3px;
+  border-radius: 6px;
+  background: var(--exv-edit-accent);
+  box-shadow: 0 4px 20px color-mix(in srgb, var(--exv-edit-accent) 50%, transparent);
+  white-space: nowrap;
+}
+
+.exv-toolbar-title {
+  padding: 0 4px 0 6px;
+}
+
+.exv-tool,
+.exv-add,
+.exv-menu button {
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.exv-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: transparent;
+}
+
+.exv-tool:hover,
+.exv-tool[aria-expanded="true"] {
+  background: rgb(255 255 255 / 25%);
+}
+
+.exv-adders {
+  position: fixed;
+  display: flex;
+  gap: 4px;
+  pointer-events: auto;
+}
+
+.exv-adders[data-above] {
+  translate: 0 -100%;
+}
+
+.exv-add {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--exv-edit-accent);
+  box-shadow: 0 4px 18px color-mix(in srgb, var(--exv-edit-accent) 50%, transparent);
+  white-space: nowrap;
+}
+
+.exv-add:hover {
+  box-shadow: 0 4px 24px 4px color-mix(in srgb, var(--exv-edit-accent) 60%, transparent);
+}
+
+.exv-menu {
+  min-width: 11rem;
+  max-height: min(70vh, 26rem);
+  overflow-y: auto;
+  padding: 4px;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 12%), 0 8px 24px rgb(0 0 0 / 25%);
+  color: #1f2937;
+}
+
+.exv-menu-heading {
+  padding: 8px 8px 4px;
+  color: #6b7280;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.exv-menu button {
+  display: block;
+  width: 100%;
+  padding: 7px 8px 7px 24px;
+  border-radius: 5px;
+  background: transparent;
+  text-align: left;
+  font-weight: 500;
+  font-size: 12px;
+}
+
+.exv-menu button:hover {
+  background: color-mix(in srgb, var(--exv-edit-accent) 12%, #fff);
+}
+
+.exv-menu button[aria-checked="true"] {
+  background: color-mix(in srgb, var(--exv-edit-accent) 14%, #fff)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23374151' stroke-width='3'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E")
+    no-repeat 7px center / 11px;
+}
+
+/* Popups exist for editing, so their blank fields take space like any other. */
+[data-iiif-empty] {
+  display: inline-block;
+  width: fit-content;
+  padding: 2px 8px;
+  border: 1px dashed var(--exv-edit-accent);
+  border-radius: 999px;
+  font-family: system-ui, sans-serif;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+[data-iiif-empty]::before {
+  content: "+ ";
+}
+
+.exv-exhibition-edit {
+  position: fixed;
+  bottom: 4rem;
+  left: 0.5rem;
+  z-index: 50;
+}
