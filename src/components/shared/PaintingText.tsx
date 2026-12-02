@@ -1,7 +1,7 @@
 import { PreviewFieldSelection, PreviewFieldText, previewField } from "@/components/PreviewFields";
 import { useContext, useMemo } from "react";
 import type { RenderingStrategy } from "react-iiif-vault";
-import { LocaleString, useLocaleString, useVault, useVaultSelector } from "react-iiif-vault";
+import { useLocaleString, useVault, useVaultSelector } from "react-iiif-vault";
 
 type PaintingTextItem = Extract<RenderingStrategy, { type: "textual-content" }>["items"][number];
 
@@ -11,7 +11,7 @@ export function PaintingText(props: PaintingTextProps) {
   const selection = useContext(PreviewFieldSelection);
   return selection
     ? <LivePaintingText {...props} />
-    : <LocaleString className={props.className} enableDangerouslySetInnerHTML>{props.item.text}</LocaleString>;
+    : <PreviewFieldText className={props.className} enableDangerouslySetInnerHTML>{props.item.text}</PreviewFieldText>;
 }
 
 function LivePaintingText({ item, canvasId, className }: PaintingTextProps) {

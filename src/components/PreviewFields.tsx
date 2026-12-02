@@ -234,11 +234,27 @@ type PreviewFieldTextProps = ComponentProps<typeof LocaleString> & {
   linked?: boolean;
 };
 
-export function PreviewFieldText({ field, emptyLabel, linked, children, ...props }: PreviewFieldTextProps) {
+export function PreviewFieldText({ field, emptyLabel, linked, children, className, ...props }: PreviewFieldTextProps) {
   const selection = useContext(PreviewFieldSelection);
-  if (!field || !selection) return <LocaleString {...props}>{children}</LocaleString>;
+  const textClassName = props.enableDangerouslySetInnerHTML
+    ? [className, "exv-rich-text"].filter(Boolean).join(" ")
+    : className;
+  if (!field || !selection) {
+    return <LocaleString {...props} className={textClassName}>{children}</LocaleString>;
+  }
 
-  return <PreviewableText {...props} field={field} selection={selection} emptyLabel={emptyLabel} linked={linked}>{children}</PreviewableText>;
+  return (
+    <PreviewableText
+      {...props}
+      className={textClassName}
+      field={field}
+      selection={selection}
+      emptyLabel={emptyLabel}
+      linked={linked}
+    >
+      {children}
+    </PreviewableText>
+  );
 }
 
 /** Rich text with nothing to click except its links is edited from its pencil. */

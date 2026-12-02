@@ -44,6 +44,10 @@
   background: transparent;
 }
 
+.exv-rich-text > p + p {
+  margin-block-start: 0.25em;
+}
+
 .exhibition-viewer {
   width: 100%;
   /* Tailwind's backdrop utilities rely on defaults normally supplied by its global preflight. */
