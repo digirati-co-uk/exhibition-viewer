@@ -6,20 +6,34 @@ import type { InternationalString, MetadataItem } from "@iiif/presentation-3";
  * Mirrors what the IIIF Browser's manifest information popover shows: metadata
  * pairs, rights and the required statement.
  */
+export const metadataClasses = {
+  container: "w-full block [&>tbody]:block",
+  row: "flex flex-col py-1.5 w-full",
+  label: "w-full text-sm font-semibold mb-0.5 opacity-80",
+  value: "block w-full text-sm whitespace-pre-wrap [overflow-wrap:anywhere] [&_a]:underline [&_a:hover]:opacity-80",
+  empty: "opacity-60",
+};
+
 export interface CanvasMetadataContent {
   metadata: MetadataItem[];
   rights: string | null;
   requiredStatement: MetadataItem | null;
 }
 
-function hasText(value: InternationalString | string | null | undefined): boolean {
+export function hasMetadataText(value: InternationalString | string | null | undefined): boolean {
   if (!value) return false;
   if (typeof value === "string") return value.trim().length > 0;
   return Object.values(value).some((values) => (values || []).some((text) => typeof text === "string" && text.trim()));
 }
 
 function isPresentable(item: Partial<MetadataItem> | null | undefined): item is MetadataItem {
-  return !!item && (hasText(item.label) || hasText(item.value));
+  return !!item && (hasMetadataText(item.label) || hasMetadataText(item.value));
+}
+
+export function getPresentableMetadataRows(metadata: readonly MetadataItem[] | null | undefined) {
+  return (Array.isArray(metadata) ? metadata : []).flatMap((item, index) =>
+    isPresentable(item) ? [{ index, ...sanitizeCreditStatement(item) }] : [],
+  );
 }
 
 export function getCanvasMetadataContent(
@@ -32,12 +46,10 @@ export function getCanvasMetadataContent(
     | null
     | undefined
 ): CanvasMetadataContent {
-  const metadata = (Array.isArray(canvas?.metadata) ? canvas.metadata : [])
-    .filter(isPresentable)
-    .map(sanitizeCreditStatement);
+  const metadata = getPresentableMetadataRows(canvas?.metadata).map(({ label, value }) => ({ label, value }));
   const rights = typeof canvas?.rights === "string" && canvas.rights.trim() ? canvas.rights.trim() : null;
   const requiredStatement =
-    canvas?.requiredStatement && hasText(canvas.requiredStatement.value)
+    canvas?.requiredStatement && hasMetadataText(canvas.requiredStatement.value)
       ? sanitizeCreditStatement(canvas.requiredStatement)
       : null;
 

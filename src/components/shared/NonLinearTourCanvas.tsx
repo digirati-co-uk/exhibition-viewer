@@ -1,3 +1,5 @@
+import { useAtlasEditing } from "@/components/shared/AtlasEditTargets";
+import { PreviewFieldText, previewField, usePreviewMarks } from "@/components/PreviewFields";
 import { createExhibitionStore } from "@/helpers/exhibition-store";
 import type { ExhibitionStep } from "@/helpers/exhibition-store";
 import type { ObjectLink } from "@/helpers/object-links";
@@ -9,7 +11,7 @@ import { CanvasMetadataPopup } from "./CanvasMetadataPopup";
 import { HTMLPortal, ModeProvider, type Runtime } from "@atlas-viewer/atlas";
 import type { CanvasNormalized } from "@iiif/presentation-3-normalized";
 import { type MouseEventHandler, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { CanvasPanel, LocaleString, useCanvas, useVault } from "react-iiif-vault";
+import { CanvasPanel, useCanvas, useVault } from "react-iiif-vault";
 import { twMerge } from "tailwind-merge";
 import { useStore } from "zustand";
 
@@ -47,6 +49,7 @@ export function NonLinearTourCanvas({
   showOverviewText?: boolean;
   allowPageScroll?: boolean;
 }) {
+  const marks = usePreviewMarks();
   const scrollTheme = useOptionalScrollTheme();
   const metadataPopupEnabled = resolveMetadataPopupEnabled(metadataPopup, scrollTheme?.metadataPopup);
   const vault = useVault();
@@ -73,6 +76,12 @@ export function NonLinearTourCanvas({
   }, [activeCanvas, steps]);
   const markerStyle = activeCanvas.behavior?.includes("tour-marker-pin") ? "pin" : "circle";
   const selectedStep = pinSteps[currentStep] || null;
+  const editTargets = useAtlasEditing({
+    canvasId: activeCanvas.id,
+    width: activeCanvas.width,
+    height: activeCanvas.height,
+    regions: pinSteps.map((step) => ({ annotationId: step.annotationId, selector: step.region?.selector })),
+  });
 
   useEffect(() => {
     setCurrentStep(-1);
@@ -155,6 +164,7 @@ export function NonLinearTourCanvas({
                 markerStyle={markerStyle}
                 steps={pinSteps}
               />
+              {editTargets}
             </CanvasPanel.RenderCanvas>
           </CanvasPanel.Viewer>
         </ModeProvider>
@@ -165,14 +175,14 @@ export function NonLinearTourCanvas({
       {selectedStep ? (
         <NonLinearTourPanel canvas={activeCanvas} step={selectedStep} onClose={() => goToStep(-1)} panelRef={panelRef} />
       ) : showOverviewText ? (
-        <div className="pointer-events-none absolute left-5 top-5 z-20 max-w-sm rounded-sm bg-black/70 p-4 backdrop-blur-sm">
-          <LocaleString as="h2" className="text-xl font-semibold leading-tight">
+        <div className="pointer-events-none absolute left-5 top-5 z-20 max-w-sm rounded-sm bg-black/70 p-4 backdrop-blur-sm" {...marks.missingText(activeCanvas, ["label", "summary"])}>
+          <PreviewFieldText field={previewField(activeCanvas, "/label")} as="h2" className="text-xl font-semibold leading-tight">
             {activeCanvas.label}
-          </LocaleString>
+          </PreviewFieldText>
           {activeCanvas.summary ? (
-            <LocaleString className="mt-2 block text-sm leading-relaxed text-white/70" enableDangerouslySetInnerHTML>
+            <PreviewFieldText field={previewField(activeCanvas, "/summary")} className="mt-2 block text-sm leading-relaxed text-white/70" enableDangerouslySetInnerHTML>
               {activeCanvas.summary}
-            </LocaleString>
+            </PreviewFieldText>
           ) : null}
         </div>
       ) : null}
@@ -329,11 +339,16 @@ function NonLinearTourPanel({
   panelRef: RefObject<HTMLElement>;
   step: ExhibitionStep;
 }) {
-  const { label, summary, showBody, toShow } = useStepDetails(canvas, step);
+  const marks = usePreviewMarks();
+  const { label, summary, showBody, toShow, labelField, summaryField, bodyContext } = useStepDetails(canvas, step);
 
   return (
     <aside
       ref={panelRef}
+      {...marks.missing([
+        { label: "Add title", field: labelField, value: label },
+        ...(toShow.length ? [] : [{ label: "Add summary", field: summaryField, value: summary }]),
+      ])}
       className="absolute inset-x-0 bottom-0 z-30 flex max-h-[50%] flex-col overflow-y-auto rounded-t-lg bg-white p-6 text-black shadow-2xl md:left-5 md:right-auto md:top-5 md:bottom-auto md:w-80 md:max-w-[45%] md:max-h-[calc(100%-2.5rem)] md:rounded-sm"
     >
       <button
@@ -344,20 +359,20 @@ function NonLinearTourPanel({
       >
         &times;
       </button>
-      <LocaleString as="h2" className="pr-10 text-2xl font-semibold leading-tight">
+      <PreviewFieldText field={labelField} as="h2" className="pr-10 text-2xl font-semibold leading-tight">
         {label}
-      </LocaleString>
+      </PreviewFieldText>
       {summary ? (
-        <LocaleString as="div" className="mt-6 text-lg leading-relaxed text-black/80" enableDangerouslySetInnerHTML>
+        <PreviewFieldText field={summaryField} as="div" className="mt-6 text-lg leading-relaxed text-black/80" enableDangerouslySetInnerHTML>
           {summary}
-        </LocaleString>
+        </PreviewFieldText>
       ) : null}
       {showBody && toShow
         ? (toShow || []).map((body, index) => {
             if (body.type === "TextualBody") {
               return (
                 <div className="exhibition-html mt-5 text-base leading-relaxed text-black/80" key={index}>
-                  <LocaleString enableDangerouslySetInnerHTML>{body.value}</LocaleString>
+                  <PreviewFieldText field={previewField(body, "/value", { ...bodyContext, language: body.language })} enableDangerouslySetInnerHTML>{body.value}</PreviewFieldText>
                 </div>
               );
             }

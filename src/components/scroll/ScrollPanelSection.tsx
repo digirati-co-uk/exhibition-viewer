@@ -16,6 +16,8 @@ export interface ScrollPanelSectionProps {
   children: ReactNode;
   className?: string;
   panelClassName?: string;
+  /** Extra attributes for the section element. */
+  attributes?: Record<string, string>;
 }
 
 const PANEL_WIDTH_CLASSES: Record<string, string> = {
@@ -41,6 +43,7 @@ export function ScrollPanelSection({
   children,
   className,
   panelClassName,
+  attributes,
 }: ScrollPanelSectionProps) {
   const [ref, shouldMount] = useLazyMount();
   useEffect(() => {
@@ -50,6 +53,7 @@ export function ScrollPanelSection({
 
   return (
     <section
+      {...attributes}
       id={id}
       className={twMerge(
         "relative grid min-h-[var(--exv-screen,100vh)] bg-InfoBlock text-InfoBlockText",

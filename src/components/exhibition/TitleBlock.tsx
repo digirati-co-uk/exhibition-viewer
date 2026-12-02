@@ -1,9 +1,11 @@
+import { PreviewFieldText, previewField, usePreviewMarks } from "@/components/PreviewFields";
 import type { Manifest } from "@iiif/presentation-3";
 import type { ManifestNormalized } from "@iiif/presentation-3-normalized";
 import { LocaleString } from "react-iiif-vault";
 import invariant from "tiny-invariant";
 
 export function TitlePanel({ manifest, headingLevel = 1 }: { manifest: Manifest|ManifestNormalized; headingLevel?: 1 | 2 }) {
+  const marks = usePreviewMarks();
   invariant(manifest, "Manifest not found");
   const Heading = headingLevel === 1 ? "h1" : "h2";
 
@@ -12,9 +14,9 @@ export function TitlePanel({ manifest, headingLevel = 1 }: { manifest: Manifest|
       <div className="text-md text-center font-mono delft-title">
         <LocaleString>Exhibition</LocaleString>
       </div>
-      <div className="flex flex-col items-center gap-4">
+      <div className="flex flex-col items-center gap-4" {...marks.missing([{ label: "Add exhibition title", field: previewField(manifest, "/label"), value: manifest.label }])}>
         <Heading className="my-3 text-center text-3xl font-medium">
-          <LocaleString>{manifest.label}</LocaleString>
+          <PreviewFieldText field={previewField(manifest, "/label")}>{manifest.label}</PreviewFieldText>
         </Heading>
         <div className="iiif-link-wrapper">
           <a

@@ -1,3 +1,4 @@
+import { PreviewFieldText, previewField, usePreviewMarks } from "@/components/PreviewFields";
 import type { Runtime } from "@atlas-viewer/atlas";
 import type { CanvasNormalized } from "@iiif/presentation-3-normalized";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -18,6 +19,7 @@ export interface ScrollCompactDeckBlockProps {
 }
 
 export function ScrollCompactDeckBlock({ canvas, id, index, objectLinks }: ScrollCompactDeckBlockProps) {
+  const marks = usePreviewMarks();
   const vault = useVault();
   const content = useScrollContent();
   const currentCanvas = useCanvas();
@@ -55,6 +57,7 @@ export function ScrollCompactDeckBlock({ canvas, id, index, objectLinks }: Scrol
 
   return (
     <ScrollPanelSection
+      attributes={marks.section(canvas)}
       id={id || `${index}`}
       renderViewer={() => (
         <CanvasPreviewBlock
@@ -73,18 +76,18 @@ export function ScrollCompactDeckBlock({ canvas, id, index, objectLinks }: Scrol
       onViewerUnmount={dropRuntime}
       panelClassName="justify-center"
     >
-      <div className="mb-6">
+      <div className="mb-6" {...marks.missingText(canvas, ["label", "summary"])}>
         <div className="font-mono text-xs uppercase tracking-[0.16em] opacity-60">{content.imageDeck}</div>
-        <LocaleString as="h2" className="mt-2 text-2xl font-semibold leading-tight">
+        <PreviewFieldText field={previewField(canvas, "/label")} as="h2" className="mt-2 text-2xl font-semibold leading-tight">
           {canvas.label}
-        </LocaleString>
+        </PreviewFieldText>
         {canvas.summary ? (
-          <LocaleString
+          <PreviewFieldText field={previewField(canvas, "/summary")}
             className={["mt-3 block text-sm leading-relaxed", hasCanvasLabel ? "opacity-75" : ""].join(" ")}
             enableDangerouslySetInnerHTML
           >
             {canvas.summary}
-          </LocaleString>
+          </PreviewFieldText>
         ) : null}
       </div>
       <div className="grid grid-cols-1 gap-3">
@@ -118,12 +121,19 @@ function CompactDeckStep({ canvas, step, index, selected, onSelect }: {
   onSelect: () => void;
 }) {
   const content = useScrollContent();
-  const { label, summary, toShow } = useStepDetails(canvas, step);
+  const { label, summary, toShow, labelField, summaryField, bodyContext } = useStepDetails(canvas, step);
   const textBody = toShow.find((body) => body.type === "TextualBody");
+  const marks = usePreviewMarks();
   return (
     <button
       type="button"
       aria-current={selected ? "step" : undefined}
+      {...marks.actions([
+        { label: "Title", field: labelField },
+        summary || !textBody
+          ? { label: "Summary", field: summaryField }
+          : { label: "Text", field: previewField(textBody, "/value", { ...bodyContext, language: textBody.language }) },
+      ])}
       className={[
         "group grid grid-cols-[3rem_minmax(0,1fr)] gap-3 rounded border p-3 text-left transition",
         selected
@@ -146,11 +156,7 @@ function CompactDeckStep({ canvas, step, index, selected, onSelect }: {
           {label || formatScrollContent(content.tourStopFallback, index + 1)}
         </LocaleString>
         {summary || textBody?.value ? (
-          <LocaleString
-            as="span"
-            className="mt-1 line-clamp-2 text-xs leading-relaxed opacity-70"
-            enableDangerouslySetInnerHTML
-          >
+          <LocaleString as="span" className="mt-1 line-clamp-2 text-xs leading-relaxed opacity-70" enableDangerouslySetInnerHTML>
             {summary || textBody?.value}
           </LocaleString>
         ) : null}

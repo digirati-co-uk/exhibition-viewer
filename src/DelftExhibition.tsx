@@ -1,3 +1,4 @@
+import { ManifestMetadataPopup } from "@/components/shared/CanvasMetadataPopup";
 import { ImageBlock } from "@/components/exhibition/ImageBlock";
 import { InfoBlock } from "@/components/exhibition/InfoBlock";
 import { MediaBlock } from "@/components/exhibition/MediaBlock";
@@ -166,6 +167,7 @@ export function DelftExhibitionInner(props: DelftExhibitionProps) {
         className={`exhibition-viewer delft-exhibition-viewer ${getThemeClassName(resolvedTheme.preset)}`}
         style={getThemeCssVariables(resolvedTheme)}
       >
+        <ManifestMetadataPopup enabled={metadataPopup} />
         {showTopBar ? (
           <ScrollProgressBar
             containerRef={containerRef}

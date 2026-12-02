@@ -1,3 +1,4 @@
+import { PreviewFieldText, previewField, usePreviewMarks } from "@/components/PreviewFields";
 import { CanvasPreviewBlock, type CanvasPreviewBlockProps } from "@/components/CanvasPreviewBlock";
 import { BaseGridSection } from "@/components/shared/BaseGridSection";
 import { getScrollLayoutConfig } from "@/helpers/scroll-layout";
@@ -5,7 +6,7 @@ import { useLazyMount } from "@/helpers/use-lazy-mount";
 import { useScrollTheme } from "@/theme/scroll-theme";
 import type { Canvas } from "@iiif/presentation-3";
 import type { CanvasNormalized } from "@iiif/presentation-3-normalized";
-import { LocaleString, useVaultSelector } from "react-iiif-vault";
+import { useVaultSelector } from "react-iiif-vault";
 import { twMerge } from "tailwind-merge";
 
 export interface ScrollImageBlockProps {
@@ -52,6 +53,7 @@ export function ScrollImageBlock({
     layout.overlayAlign === "center" ? "lg:items-center" : layout.overlayAlign === "top" ? "lg:items-start" : "lg:items-end";
   const splitOrderClass = layout.overlaySide === "left" ? "lg:flex-row-reverse" : "lg:flex-row";
   const hasLabel = Boolean(canvas.label);
+  const marks = usePreviewMarks();
   const hasEditorial = Boolean((layout.mode !== "none" && canvas.label) || canvas.summary);
 
   // Below `lg` the section is a column: the image takes whatever height the text leaves, and the text follows it
@@ -59,6 +61,7 @@ export function ScrollImageBlock({
   // long text grows the section instead of scrolling inside a panel.
   return (
     <BaseGridSection
+      {...marks.section(canvas)}
       enabled={scrollEnabled}
       id={id || `${index}`}
       className={twMerge(
@@ -78,7 +81,7 @@ export function ScrollImageBlock({
           !isSplit && "lg:col-start-1 lg:row-start-1"
         )}
       >
-        <div className="absolute inset-0">
+        <div className="absolute inset-0" {...(hasEditorial ? {} : marks.missingText(canvas, ["label", "summary"]))}>
           {shouldMount ? (
             renderContent ? (
               renderContent()
@@ -116,20 +119,20 @@ export function ScrollImageBlock({
               layout.mode === "floating" && "lg:m-8 lg:rounded-2xl"
             )}
           >
-            <div className="flex flex-col gap-4 break-words">
+            <div className="flex flex-col gap-4 break-words" {...marks.missingText(canvas, ["label", "summary"])}>
               {canvas.label ? (
                 <h2 className="text-2xl font-semibold leading-tight sm:text-3xl">
-                  <LocaleString>{canvas.label}</LocaleString>
+                  <PreviewFieldText field={previewField(canvas, "/label")}>{canvas.label}</PreviewFieldText>
                 </h2>
               ) : null}
               {canvas.summary ? (
-                <LocaleString
+                <PreviewFieldText field={previewField(canvas, "/summary")}
                   as="div"
                   enableDangerouslySetInnerHTML
                   className={twMerge("text-base leading-relaxed", hasLabel ? "opacity-[0.85]" : "")}
                 >
                   {canvas.summary}
-                </LocaleString>
+                </PreviewFieldText>
               ) : null}
             </div>
           </div>

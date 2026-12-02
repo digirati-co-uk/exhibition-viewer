@@ -9,10 +9,12 @@ export interface BaseSlideProps {
 export function BaseSlide(
   props: BaseSlideProps & {
     children: React.ReactNode;
+    attributes?: Record<string, string>;
   },
 ) {
   return (
     <section
+      {...props.attributes}
       aria-hidden={!props.active}
       inert={!props.active}
       className={twMerge(

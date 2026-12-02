@@ -1,10 +1,11 @@
+import { PreviewFieldText, previewField, usePreviewMarks } from "@/components/PreviewFields";
 import type { ImageBlockProps } from "@/components/exhibition/ImageBlock";
 import { CanvasPresentationBlock } from "@/components/presentation/CanvasPresentationBlock";
 import { BaseSlide, type BaseSlideProps } from "@/components/shared/BaseSlide";
 import { NonLinearTourCanvas } from "@/components/shared/NonLinearTourCanvas";
 import type { Annotation, Canvas } from "@iiif/presentation-3";
 import { type CSSProperties, Suspense } from "react";
-import { CanvasContext, LocaleString, useVaultSelector } from "react-iiif-vault";
+import { CanvasContext, useVaultSelector } from "react-iiif-vault";
 import { twMerge } from "tailwind-merge";
 import { getFloatingFromBehaviours } from "../../helpers/exhibition";
 import { useExhibitionStep } from "../../helpers/exhibition-store";
@@ -70,7 +71,8 @@ export function ImageBlockPresentation({
     [active, step?.annotationId, step?.behavior, step?.behaviorAnnotationId]
   );
   const behavior = [...canvasBehavior, ...stepBehavior];
-  const { isLeft, isRight, isBottom, isTop, isActive, showSummary, label, summary, showBody, toShow } = useStepDetails(
+  const marks = usePreviewMarks();
+  const { isLeft, isRight, isBottom, isTop, isActive, showSummary, label, summary, showBody, toShow, labelField, summaryField, bodyContext } = useStepDetails(
     canvas,
     step
   );
@@ -118,7 +120,7 @@ export function ImageBlockPresentation({
   );
 
   return (
-    <BaseSlide className={"mb-8 bg-InfoBlock"} index={props.index} active={active}>
+    <BaseSlide className={"mb-8 bg-InfoBlock"} index={props.index} active={active} attributes={marks.section(canvas)}>
       <div
         className={twMerge(
           "relative flex h-full min-h-0 flex-col md:flex-row",
@@ -128,6 +130,7 @@ export function ImageBlockPresentation({
         )}
       >
         <div
+          {...(showSidePanel || isNonLinearTour ? {} : marks.missingText(canvas, ["summary"]))}
           className={twMerge(
             "cut-corners min-h-0 flex-1 md:w-2/3",
             (isBottom || isTop) && "w-full md:w-full",
@@ -144,7 +147,7 @@ export function ImageBlockPresentation({
             )}
           >
             <div className="text-m min-w-0 flex-1 font-mono delft-title">
-              <LocaleString>{label}</LocaleString>
+              <PreviewFieldText field={labelField}>{label}</PreviewFieldText>
             </div>
             <div className="flex-shrink-0">
               <svg
@@ -171,6 +174,12 @@ export function ImageBlockPresentation({
             textRegionStyle && "md:absolute md:z-20 md:left-[var(--exv-text-x)] md:top-[var(--exv-text-y)] md:w-[var(--exv-text-width)] md:h-[var(--exv-text-height)] md:max-h-none"
           )}
           style={textRegionStyle}
+          {...(showSidePanel && !isNonLinearTour
+            ? marks.missing([
+                { label: "Add title", field: labelField, value: label },
+                ...(toShow?.length ? [] : [{ label: "Add summary", field: summaryField, value: summary }]),
+              ])
+            : {})}
         >
           <div className={twMerge("mb-4 flex shrink-0 flex-row items-center gap-4", isLeft && "flex-row-reverse")}>
             <div className={twMerge("flex-shrink-0", isFloating && "hidden")}>
@@ -191,21 +200,21 @@ export function ImageBlockPresentation({
               </svg>
             </div>
             <div className="text-m min-w-0 flex-1 font-mono delft-title">
-              <LocaleString>{label}</LocaleString>
+              <PreviewFieldText field={labelField}>{label}</PreviewFieldText>
             </div>
           </div>
           <div className={twMerge("exhibition-info-block min-h-0 overflow-y-auto", isActive ? "opacity-100" : "opacity-0")}>
             <div>
-              <LocaleString enableDangerouslySetInnerHTML className="whitespace-pre-wrap">
+              <PreviewFieldText field={summaryField} enableDangerouslySetInnerHTML className="whitespace-pre-wrap">
                 {summary}
-              </LocaleString>
+              </PreviewFieldText>
             </div>
             {showBody && toShow
               ? (toShow || []).map((body, n) => {
                   if (body.type === "TextualBody") {
                     return (
                       <div className="prose-sm exhibition-html" key={n}>
-                        <LocaleString enableDangerouslySetInnerHTML>{body.value}</LocaleString>
+                        <PreviewFieldText field={previewField(body, "/value", { ...bodyContext, language: body.language })} enableDangerouslySetInnerHTML>{body.value}</PreviewFieldText>
                       </div>
                     );
                   }
@@ -214,7 +223,7 @@ export function ImageBlockPresentation({
               : null}
             {canvas.requiredStatement && (
               <div className="">
-                <LocaleString>{canvas.requiredStatement.value}</LocaleString>
+                <PreviewFieldText field={previewField(canvas, "/requiredStatement/value")}>{canvas.requiredStatement.value}</PreviewFieldText>
               </div>
             )}
           </div>

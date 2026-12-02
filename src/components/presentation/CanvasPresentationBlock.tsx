@@ -1,3 +1,4 @@
+import { useAtlasEditing } from "@/components/shared/AtlasEditTargets";
 import { useExhibitionStep } from "@/helpers/exhibition-store";
 import type { ObjectLink } from "@/helpers/object-links";
 import { useCanvasHighlights } from "@/helpers/use-canvas-highlights";
@@ -39,6 +40,7 @@ export function CanvasPresentationBlock(props: CanvasPresentationBlockProps) {
 
   const stepCurrent = step?.canvasId === props.canvasId ? step : null;
   const highlights = useCanvasHighlights();
+  const editTargets = useAtlasEditing({ canvasId: canvas?.id, width: canvas?.width, height: canvas?.height, regions: highlights });
 
   const shouldPreload =
     step?.canvasId === props.canvasId ||
@@ -141,6 +143,7 @@ export function CanvasPresentationBlock(props: CanvasPresentationBlockProps) {
 
                 return <box key={index} target={target} relativeStyle html style={highlight?.selector?.boxStyle} />;
               })}
+          {editTargets}
         </CanvasPanel.RenderCanvas>
       </CanvasPanel.Viewer>
       <CanvasMetadataPopup

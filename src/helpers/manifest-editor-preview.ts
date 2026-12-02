@@ -6,6 +6,27 @@ export const MANIFEST_EDITOR_PREVIEW_CONNECT = "manifest-editor:iframe-preview:c
 export const MANIFEST_EDITOR_PREVIEW_READY = "manifest-editor:iframe-preview:ready";
 export const MANIFEST_EDITOR_PREVIEW_SELECTION = "manifest-editor:iframe-preview:selection";
 
+export const MANIFEST_EDITOR_PREVIEW_EDIT_MODE = "manifest-editor:iframe-preview:edit-mode";
+export const MANIFEST_EDITOR_PREVIEW_ACTIVE_FIELD = "manifest-editor:iframe-preview:active-field";
+export const MANIFEST_EDITOR_PREVIEW_CANVAS_OPTIONS = "manifest-editor:iframe-preview:canvas-options";
+export const MANIFEST_EDITOR_PREVIEW_CANVAS_OPTION = "manifest-editor:iframe-preview:canvas-option";
+export const MANIFEST_EDITOR_PREVIEW_FIELD = "manifest-editor:iframe-preview:field";
+
+export type PreviewField = {
+  resource: { id: string; type: string };
+  path: string;
+  renderedResource?: { id: string; type: string };
+  canvasId?: string;
+  annotationId?: string;
+  language?: string;
+};
+
+/** Display settings a host offers for each canvas, shown as a small menu on that canvas while editing. */
+export type PreviewCanvasOptions = Record<
+  string,
+  { id: string; label: string; options: { id: string; label: string; selected: boolean }[] }[]
+>;
+
 export type PreviewConnectionMessage = {
   _type: typeof MANIFEST_EDITOR_PREVIEW_CONNECT;
   resource: { id: string; type: string };

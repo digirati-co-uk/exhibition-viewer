@@ -1,10 +1,11 @@
+import { previewField, usePreviewMarks } from "@/components/PreviewFields";
 import { CollapseUpIcon } from "@/components/icons/CollapseUpIcon";
 import { ExpandDownIcon } from "@/components/icons/ExpandDownIcon";
 import { TableOfContents } from "@/components/shared/TableOfContents";
 import { useScrollContent } from "@/helpers/scroll-content";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { DismissButton, FocusScope, mergeProps, useDialog, useOverlay } from "react-aria";
-import { LocaleString, useManifest, useVault } from "react-iiif-vault";
+import { LocaleString, useManifest, useVault, useVaultSelector } from "react-iiif-vault";
 
 export interface ScrollProgressBarProps {
   containerRef: RefObject<HTMLElement | null>;
@@ -31,6 +32,7 @@ export function ScrollProgressBar({
   floating = false,
   hideUntilScrolled = false,
 }: ScrollProgressBarProps) {
+  const marks = usePreviewMarks();
   const [progress, setProgress] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -39,14 +41,16 @@ export function ScrollProgressBar({
   const manifest = useManifest();
   const vault = useVault();
   const content = useScrollContent();
-  const canvasRefs = manifest?.items || [];
-  const canvasIndexes = new Map(canvasRefs.map((item, index) => [item.id, index]));
-  const items = canvasRefs.filter((item) => item.id !== excludedCanvasId).map((item) => ({
+  const canvasRefs = manifest?.items;
+  const canvasIndexes = new Map((canvasRefs || []).map((item, index) => [item.id, index]));
+  const items = useMemo(() => (canvasRefs || []).filter((item) => item.id !== excludedCanvasId).map((item) => ({
     id: item.id,
     canvasId: item.id,
     label: vault.get(item)?.label,
-  }));
-  const hasTableOfContents = showTableOfContents && items.some((item) => item.label);
+    labelSource: { id: item.id, type: "Canvas" as const },
+  })), [canvasRefs, excludedCanvasId, vault]);
+  const hasLabeledCanvas = useVaultSelector((_, currentVault) => items.some((item) => !!currentVault.get(item.labelSource)?.label), [items]);
+  const hasTableOfContents = showTableOfContents && hasLabeledCanvas;
   const showProgressBar = !hideUntilScrolled || progress > 0;
   const close = () => setIsOpen(false);
   const { overlayProps } = useOverlay(
@@ -151,6 +155,7 @@ export function ScrollProgressBar({
             <button
               ref={triggerRef}
               type="button"
+              {...marks.actions([{ label: "Exhibition title", field: previewField(manifest, "/label") }])}
               aria-expanded={isOpen}
               aria-haspopup="dialog"
               aria-controls="exv-scroll-progress-toc"
@@ -199,6 +204,7 @@ export function ScrollProgressBar({
                       items={items}
                       canvasIndexes={canvasIndexes}
                       treeLabel={manifest?.summary || manifest?.label}
+                      treeLabelField={previewField(manifest, manifest?.summary ? "/summary" : "/label")}
                       enabledCanvasId={enabledCanvasId}
                       showManifestDetails={showManifestDetails}
                     />

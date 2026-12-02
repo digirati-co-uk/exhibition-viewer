@@ -1,3 +1,4 @@
+import { previewField, usePreviewMarks } from "@/components/PreviewFields";
 import { ExhibitionDialog as Dialog } from "@/theme/exhibition-theme-context";
 import { createRangeHelper } from "@iiif/helpers";
 import type { InternationalString } from "@iiif/presentation-3";
@@ -35,6 +36,7 @@ export function TableOfContentsBar({
   showManifestDetails?: boolean;
   instantNavigation?: boolean;
 }) {
+  const marks = usePreviewMarks();
   const [hash] = useHashValue(() => {
     // custom on change.
     setTocOpen(false);
@@ -47,10 +49,21 @@ export function TableOfContentsBar({
   const tree = useMemo(() => rangeHelper.rangeToTableOfContentsTree(range), [range, rangeHelper]);
 
   const canvasIndexes = new Map((canvases || []).map((canvas, index) => [canvas.id, index]));
-  const items = (tree?.items
-    ? tree.items.map((item) => ({ ...item, canvasId: item.firstCanvas?.source?.id || item.id }))
-    : (canvases || []).map((canvas) => ({ ...canvas, canvasId: canvas.id })))
-    .filter((item) => item.canvasId !== excludedCanvasId);
+  const items = useMemo(() => (tree?.items
+    ? tree.items.map((item) => {
+        const sourceId = item.type === "Canvas" ? item.resource?.source?.id || item.id : item.id;
+        return {
+          ...item,
+          canvasId: item.firstCanvas?.source?.id || item.id,
+          labelSource: { id: sourceId, type: item.type },
+        };
+      })
+    : (canvases || []).map((canvas) => ({
+        ...canvas,
+        canvasId: canvas.id,
+        labelSource: { id: canvas.id, type: "Canvas" as const },
+      })))
+    .filter((item) => item.canvasId !== excludedCanvasId), [tree, canvases, excludedCanvasId]);
 
   const hashAsNumber = parseCanvasNavigationIndex(hash);
   // Single-canvas previews use a local slide index, not the manifest index.
@@ -97,12 +110,14 @@ export function TableOfContentsBar({
                 aria-haspopup="dialog"
                 aria-controls={dialogId}
                 {...toggleProps.pressProps}
+                {...marks.actions([{
+                  label: "Title",
+                  field: currentItem?.label
+                    ? previewField(currentItem, "/label")
+                    : content.tableOfContents === manifest?.label ? previewField(manifest, "/label") : undefined,
+                }])}
               >
-                {currentItem?.label ? (
-                  <LocaleString>{currentItem?.label}</LocaleString>
-                ) : (
-                  <LocaleString>{content.tableOfContents}</LocaleString>
-                )}
+                <LocaleString>{currentItem?.label || content.tableOfContents}</LocaleString>
               </button>
             </div>
             <div className="flex flex-row items-center gap-2 text-3xl flex-shrink-0">
@@ -141,6 +156,7 @@ export function TableOfContentsBar({
         <Dialog.Panel id={dialogId} className="delft-toc-contents z-40 flex w-full max-w-screen-xl flex-col px-10 py-6 text-ControlBarText border-b overflow-y-auto border-ControlBarBorder">
           <TableOfContents
             treeLabel={tree?.label}
+            treeLabelField={previewField(range, "/label")}
             items={items}
             canvasIndexes={canvasIndexes}
             enabledCanvasId={enabledCanvasId}

@@ -1,3 +1,4 @@
+import { PreviewArea, PreviewFieldText, previewField, usePreviewMarks } from "@/components/PreviewFields";
 import { CanvasMetadataPopup } from "@/components/shared/CanvasMetadataPopup";
 import { ScrollAudioBlock } from "@/components/audio/ScrollAudioBlock";
 import { type AudioThemeOptions, isSoundStrategy } from "@/helpers/audio";
@@ -10,7 +11,7 @@ import type { CanvasNormalized } from "@iiif/presentation-3-normalized";
 import { Suspense, lazy, useState } from "react";
 import { usePress } from "react-aria";
 import type { MediaStrategy, SingleYouTubeVideo } from "react-iiif-vault";
-import { LocaleString, useThumbnail } from "react-iiif-vault";
+import { useThumbnail } from "react-iiif-vault";
 import { twMerge } from "tailwind-merge";
 
 export interface ScrollMediaBlockProps {
@@ -35,6 +36,7 @@ export function ScrollMediaBlock(props: ScrollMediaBlockProps) {
 }
 
 function ScrollVideoMediaBlock(props: ScrollMediaBlockProps) {
+  const marks = usePreviewMarks();
   const { metadataPopup } = useScrollTheme();
   const [isOpen, setIsOpen] = useState(false);
   const { pressProps } = usePress({
@@ -57,10 +59,22 @@ function ScrollVideoMediaBlock(props: ScrollMediaBlockProps) {
       className="relative bg-black text-white py-10 sm:py-14"
     >
       <CanvasMetadataPopup enabled={metadataPopup !== false} />
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 sm:px-10">
+      <PreviewArea
+        offers={[
+          { field: previewField(annotation, "/body", { canvasId: props.canvas.id, annotationId: annotation?.id }), label: "Video" },
+          { field: props.canvas.thumbnail?.[0] ? previewField(props.canvas, "/thumbnail/0") : undefined, label: "Poster" },
+        ]}
+      />
+      <div
+        className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 sm:px-10"
+        {...marks.missing([
+          { label: "Add title", field: previewField(props.canvas, "/label"), value: label },
+          { label: "Add summary", field: previewField(props.canvas, "/summary"), value: summary },
+        ])}
+      >
         {label ? (
           <h2 className="text-2xl font-semibold text-white sm:text-3xl">
-            <LocaleString>{label}</LocaleString>
+            <PreviewFieldText field={previewField(props.canvas?.label || !annotation?.label ? props.canvas : annotation, "/label", { canvasId: props.canvas?.id })}>{label}</PreviewFieldText>
           </h2>
         ) : null}
         <button
@@ -88,13 +102,13 @@ function ScrollVideoMediaBlock(props: ScrollMediaBlockProps) {
           </div>
         </button>
         {summary ? (
-          <LocaleString
+          <PreviewFieldText field={previewField(props.canvas?.summary || !annotation?.summary ? props.canvas : annotation, "/summary", { canvasId: props.canvas?.id })}
             as="div"
             enableDangerouslySetInnerHTML
             className={twMerge("text-base leading-relaxed", hasLabel ? "text-white/75" : "text-white")}
           >
             {summary}
-          </LocaleString>
+          </PreviewFieldText>
         ) : null}
       </div>
 
@@ -116,6 +130,11 @@ function ScrollVideoMediaBlock(props: ScrollMediaBlockProps) {
           </button>
           <Dialog.Panel className="relative flex h-full w-full flex-col justify-center overflow-y-auto overflow-x-hidden rounded bg-black text-white">
             <div className="relative w-full flex-1">
+              <PreviewArea
+                offers={[
+                  { field: previewField(annotation, "/body", { canvasId: props.canvas.id, annotationId: annotation?.id }), label: "Video" },
+                ]}
+              />
               {media.type === "VideoYouTube" ? (
                 <iframe
                   title="YouTube video player"
@@ -141,13 +160,13 @@ function ScrollVideoMediaBlock(props: ScrollMediaBlockProps) {
               <div className="p-8 text-white">
                 {label ? (
                   <h3 className="mb-2 uppercase tracking-widest text-white/80">
-                    <LocaleString>{label}</LocaleString>
+                    <PreviewFieldText field={previewField(props.canvas?.label || !annotation?.label ? props.canvas : annotation, "/label", { canvasId: props.canvas?.id })}>{label}</PreviewFieldText>
                   </h3>
                 ) : null}
                 {summary ? (
-                  <LocaleString as="div" enableDangerouslySetInnerHTML>
+                  <PreviewFieldText field={previewField(props.canvas?.summary || !annotation?.summary ? props.canvas : annotation, "/summary", { canvasId: props.canvas?.id })} as="div" enableDangerouslySetInnerHTML>
                     {summary}
-                  </LocaleString>
+                  </PreviewFieldText>
                 ) : null}
               </div>
             ) : null}

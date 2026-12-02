@@ -1,3 +1,4 @@
+import { PreviewArea, PreviewFieldText, previewField, usePreviewMarks } from "@/components/PreviewFields";
 import { CanvasMetadataPopup } from "@/components/shared/CanvasMetadataPopup";
 import type { MediaBlockProps } from "@/components/exhibition/MediaBlock";
 import { BaseSlide, type BaseSlideProps } from "@/components/shared/BaseSlide";
@@ -6,7 +7,7 @@ import { getYouTubeEmbedUrl } from "@/helpers/youtube";
 import { isSoundStrategy } from "@/helpers/audio";
 import { AudioBlockPresentation } from "@/components/audio/AudioBlockPresentation";
 import { Suspense } from "react";
-import { LocaleString, type SingleYouTubeVideo, useThumbnail } from "react-iiif-vault";
+import { type SingleYouTubeVideo, useThumbnail } from "react-iiif-vault";
 import IIIFMediaPlayer from "../shared/IIIFMediaPlayer";
 
 export function MediaBlockPresentation(props: BaseSlideProps & MediaBlockProps) {
@@ -19,6 +20,7 @@ export function MediaBlockPresentation(props: BaseSlideProps & MediaBlockProps) 
 }
 
 function VideoMediaBlockPresentation(props: BaseSlideProps & MediaBlockProps) {
+  const marks = usePreviewMarks();
   const media = props.strategy.media as SingleYouTubeVideo;
   const annotation = media.annotation;
   const thumbnail = useThumbnail({ width: 1024, height: 1024 });
@@ -31,7 +33,19 @@ function VideoMediaBlockPresentation(props: BaseSlideProps & MediaBlockProps) {
   return (
     <BaseSlide className={"relative flex flex-col items-center bg-black px-8 pb-8"} index={props.index} active={active}>
       {active ? <CanvasMetadataPopup enabled={props.metadataPopup !== false} /> : null}
-      <div className="h-full w-full flex-1 relative">
+      <div
+        className="h-full w-full flex-1 relative"
+        {...marks.missing([
+          { label: "Add title", field: previewField(props.canvas, "/label"), value: label },
+          { label: "Add summary", field: previewField(props.canvas, "/summary"), value: summary },
+        ])}
+      >
+        <PreviewArea
+          offers={[
+            { field: previewField(annotation, "/body", { canvasId: props.canvas.id, annotationId: annotation?.id }), label: "Video" },
+            { field: props.canvas.thumbnail?.[0] ? previewField(props.canvas, "/thumbnail/0") : undefined, label: "Poster" },
+          ]}
+        />
         {!active ? null : media.type === "VideoYouTube" ? (
           <iframe
             title="YouTube video player"
@@ -59,13 +73,13 @@ function VideoMediaBlockPresentation(props: BaseSlideProps & MediaBlockProps) {
         <div className="p-8 text-white w-full">
           {label ? (
             <h3 className="mb-2 uppercase">
-              <LocaleString>{label}</LocaleString>
+              <PreviewFieldText field={previewField(annotation.label ? annotation : props.canvas, "/label", { canvasId: props.canvas?.id })}>{label}</PreviewFieldText>
             </h3>
           ) : null}
           {summary ? (
-            <LocaleString as="div" enableDangerouslySetInnerHTML>
+            <PreviewFieldText field={previewField(annotation.summary ? annotation : props.canvas, "/summary", { canvasId: props.canvas?.id })} as="div" enableDangerouslySetInnerHTML>
               {summary}
-            </LocaleString>
+            </PreviewFieldText>
           ) : null}
         </div>
       ) : null}

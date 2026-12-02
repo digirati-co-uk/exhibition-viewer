@@ -1,14 +1,14 @@
+import { PreviewFieldText, previewField, usePreviewMarks } from "@/components/PreviewFields";
 import { NextIcon } from "@/components/icons/NextIcon";
 import { PreviousIcon } from "@/components/icons/PreviousIcon";
 import type { Runtime } from "@atlas-viewer/atlas";
-import { expandTarget } from "@iiif/helpers";
-import type { AnnotationNormalized, CanvasNormalized } from "@iiif/presentation-3-normalized";
+import type { CanvasNormalized } from "@iiif/presentation-3-normalized";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { LocaleString, useVault } from "react-iiif-vault";
+import { useVault, useVaultSelector } from "react-iiif-vault";
 import { useStore } from "zustand";
 import { CanvasPreviewBlock, type CanvasPreviewBlockProps } from "../CanvasPreviewBlock";
 import { createExhibitionStore } from "../../helpers/exhibition-store";
-import { getPaintingItemRefs } from "../../helpers/canvas-pages";
+import { getImageDetailItems, getImageDetailSources, type ImageDetailsItem } from "../../helpers/image-details";
 import { formatScrollContent, useScrollContent } from "../../helpers/scroll-content";
 import { useLazyMount } from "../../helpers/use-lazy-mount";
 import { useStepDetails } from "../../helpers/use-step-details";
@@ -22,13 +22,6 @@ export interface ScrollImageDetailsBlockProps {
   objectLinks?: CanvasPreviewBlockProps["objectLinks"];
 }
 
-type ImageDetailsItem = {
-  id: string;
-  label: any;
-  summary: any;
-  region: any;
-};
-
 function emptyLabel(template: string, index: number) {
   return { none: [formatScrollContent(template, index + 1)] };
 }
@@ -36,6 +29,7 @@ function emptyLabel(template: string, index: number) {
 export function ScrollImageDetailsBlock({ canvas, id, index, objectLinks }: ScrollImageDetailsBlockProps) {
   const vault = useVault();
   const content = useScrollContent();
+  const marks = usePreviewMarks();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [runtime, setRuntime] = useState<Runtime | null>(null);
   const {
@@ -54,33 +48,12 @@ export function ScrollImageDetailsBlock({ canvas, id, index, objectLinks }: Scro
   );
   const tourSteps = useStore(tourStore, (store) => store.steps);
 
-  const paintingItems = useMemo<ImageDetailsItem[]>(() => {
-    const paintingAnnotations = getPaintingItemRefs(vault, canvas);
-
-    return paintingAnnotations
-      .map((item: any, itemIndex: number) => {
-        const annotation = vault.get<AnnotationNormalized>(item);
-        const resource = annotation?.body?.[0] ? vault.get(annotation.body[0]) : null;
-        const body = resource?.type === "SpecificResource" ? vault.get(resource.source) : resource;
-        const target = Array.isArray(annotation?.target) ? annotation?.target[0] : annotation?.target;
-        const region = target ? expandTarget(target as any)?.selector?.spatial : null;
-
-        if (!annotation || !body || body.type !== "Image") {
-          return null;
-        }
-
-        const itemLabel = annotation.label || (body as any).label || emptyLabel(content.imageLabel, itemIndex);
-        const itemSummary = annotation.summary || (body as any).summary || null;
-
-        return {
-          id: annotation.id || `${canvas.id}/image-details/${itemIndex}`,
-          label: itemLabel,
-          summary: itemSummary,
-          region,
-        } satisfies ImageDetailsItem;
-      })
-      .filter(Boolean) as ImageDetailsItem[];
-  }, [canvas, vault, content.imageLabel]);
+  // Select the stored resources, not new objects, so unrelated Vault changes do not rebuild the list.
+  const paintingSources = useVaultSelector((_, vault) => getImageDetailSources(vault, canvas), [canvas]);
+  const paintingItems = useMemo(
+    () => getImageDetailItems(paintingSources, canvas.id, content.imageLabel),
+    [paintingSources, canvas.id, content.imageLabel],
+  );
 
   const tourItems = useMemo<ImageDetailsItem[]>(() => {
     const annotationItems = tourSteps
@@ -110,7 +83,7 @@ export function ScrollImageDetailsBlock({ canvas, id, index, objectLinks }: Scro
   const items = tourItems.length ? tourItems : paintingItems;
   const selectedStep = tourItems.length && currentIndex > 0 ? tourSteps[currentIndex - 1] || null : null;
   const selectedItem = items[currentIndex] || items[0] || null;
-  const { label, summary, showBody, toShow } = useStepDetails(canvas, selectedStep);
+  const { label, summary, showBody, toShow, labelField, summaryField, bodyContext } = useStepDetails(canvas, selectedStep);
   const displayLabel = tourItems.length ? label : selectedItem?.label;
   const displaySummary = tourItems.length ? summary : selectedItem?.summary;
   const hasDisplayLabel = Boolean(displayLabel);
@@ -124,6 +97,8 @@ export function ScrollImageDetailsBlock({ canvas, id, index, objectLinks }: Scro
     }
   }, [currentIndex, items.length]);
 
+  // Frame an item when the visitor moves to it. Editing its text, or any other change, leaves their view alone.
+  const selectedRegion = JSON.stringify(selectedItem?.region ?? null);
   useEffect(() => {
     if (!runtime || !selectedItem) return;
 
@@ -135,7 +110,7 @@ export function ScrollImageDetailsBlock({ canvas, id, index, objectLinks }: Scro
       return;
     }
     runtime.world.goHome();
-  }, [runtime, selectedItem]);
+  }, [runtime, selectedItem?.id, selectedRegion]);
 
   const dropRuntime = useCallback(() => setRuntime(null), []);
 
@@ -160,6 +135,7 @@ export function ScrollImageDetailsBlock({ canvas, id, index, objectLinks }: Scro
 
   return (
     <ScrollPanelSection
+      attributes={marks.section(canvas)}
       id={id || `${index}`}
       side={panelSide}
       onViewerUnmount={dropRuntime}
@@ -178,30 +154,36 @@ export function ScrollImageDetailsBlock({ canvas, id, index, objectLinks }: Scro
         />
       )}
     >
-      <div className="mb-6">
+      <div
+        className="mb-6"
+        {...marks.missing([
+          { label: "Add title", field: tourItems.length ? labelField : selectedItem.labelField, value: displayLabel },
+          { label: "Add summary", field: tourItems.length ? summaryField : selectedItem.summaryField, value: displaySummary },
+        ])}
+      >
         <div className="min-w-0">
           {displayLabel ? (
-            <LocaleString as="h2" className="mt-2 text-2xl font-semibold leading-tight break-words">
+            <PreviewFieldText field={tourItems.length ? labelField : selectedItem?.labelField} as="h2" className="mt-2 text-2xl font-semibold leading-tight break-words">
               {displayLabel}
-            </LocaleString>
+            </PreviewFieldText>
           ) : null}
         </div>
       </div>
 
       {displaySummary ? (
-        <LocaleString
+        <PreviewFieldText field={tourItems.length ? summaryField : selectedItem?.summaryField}
           className={["block min-w-0 break-words text-sm leading-relaxed", hasDisplayLabel ? "opacity-75" : ""].join(" ")}
           enableDangerouslySetInnerHTML
         >
           {displaySummary}
-        </LocaleString>
+        </PreviewFieldText>
       ) : null}
       {selectedStep && showBody && toShow
         ? (toShow || []).map((body, bodyIndex) => {
             if (body.type === "TextualBody") {
               return (
                 <div className="mt-4 min-w-0 break-words text-sm leading-relaxed opacity-90" key={bodyIndex}>
-                  <LocaleString enableDangerouslySetInnerHTML>{body.value}</LocaleString>
+                  <PreviewFieldText field={previewField(body, "/value", { ...bodyContext, language: body.language })} enableDangerouslySetInnerHTML>{body.value}</PreviewFieldText>
                 </div>
               );
             }
