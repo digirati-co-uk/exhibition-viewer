@@ -279,6 +279,7 @@ function CanvasPreviewBlockInner({
             containerStyle={containerStyle}
             renderPreset={config}
             homeOnResize
+            loadWhenVisible
             homeCover={typeof cover === "boolean" ? cover : !hasMultipleAnnotations}
             homePaddingPx={padding}
             onCreated={onCreated}
@@ -360,6 +361,7 @@ function CanvasPreviewBlockInner({
                     containerStyle={{ height: "100%", minHeight: 0 }}
                     runtimeOptions={openConfig[1].runtimeOptions}
                     renderPreset={openConfig}
+                    loadWhenVisible
                     background={resolvedViewerBackground}
                   >
                     <CanvasPanel.RenderCanvas
