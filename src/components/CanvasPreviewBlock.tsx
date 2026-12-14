@@ -13,6 +13,7 @@ import { useStore } from "zustand";
 import { sketchfabEmbed } from "../helpers/sketchfab";
 import { createExhibitionStore } from "../helpers/exhibition-store";
 import type { ObjectLink } from "../helpers/object-links";
+import { useLazyMount } from "../helpers/use-lazy-mount";
 import { useCanvasHighlights } from "../helpers/use-canvas-highlights";
 import { withViewTransition } from "../helpers/with-view-transition";
 import { Hookable } from "./EditorHooks";
@@ -88,8 +89,15 @@ function CanvasPreviewBlockInner({
   isOpen: controlledIsOpen,
   onOpenChange,
 }: CanvasPreviewBlockProps) {
-  const container = useRef<HTMLDivElement>(null);
+  const container = useRef<HTMLDivElement | null>(null);
   const isDelft = useIsDelftTheme();
+  // Start nearby Delft images early, but keep distant Atlas viewers idle.
+  const preload = isDelft && !interactive && typeof IntersectionObserver !== "undefined";
+  const [observe, nearby] = useLazyMount({ margin: "800px 0px" });
+  const previewRef = useCallback((element: HTMLDivElement | null) => {
+    container.current = element;
+    if (preload) observe(element);
+  }, [observe, preload]);
   const showDefaultAnnotationHover = defaultHover ?? isDelft;
   const scrollTheme = useOptionalScrollTheme();
   const metadataPopupEnabled = resolveMetadataPopupEnabled(metadataPopup, scrollTheme?.metadataPopup);
@@ -276,7 +284,7 @@ function CanvasPreviewBlockInner({
   return (
     <>
       <div
-        ref={container}
+        ref={previewRef}
         className={twMerge(
           "exhibition-canvas-panel z-10 h-full relative bg-ViewerBackground canvas-preview-transition",
           !disablePopup &&
@@ -319,7 +327,8 @@ function CanvasPreviewBlockInner({
               containerStyle={containerStyle}
               renderPreset={config}
               homeOnResize
-              loadWhenVisible
+              idle={preload && !nearby}
+              loadWhenVisible={!preload}
               homeCover={typeof cover === "boolean" ? cover : !hasMultipleAnnotations}
               homePaddingPx={padding}
               onCreated={onCreated}
