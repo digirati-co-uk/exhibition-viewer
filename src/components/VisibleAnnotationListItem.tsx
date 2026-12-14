@@ -47,7 +47,7 @@ export function VisibleAnnotationsListingItem({
         { label: "Add title", field: labelField, value: label },
         ...(toShow?.length ? [] : [{ label: "Add summary", field: summaryField, value: summary }]),
       ])}
-      className="annotation-list-item cursor-pointer"
+      className="annotation-list-item cursor-pointer data-[hovered=true]:underline"
       onClick={() => goToStep?.(index)}
       role={goToStep ? "button" : undefined}
       tabIndex={goToStep ? 0 : undefined}

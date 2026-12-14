@@ -10,6 +10,7 @@ import { CanvasContext, CanvasPanel, useCanvas, useVault } from "react-iiif-vaul
 import { twMerge } from "tailwind-merge";
 import invariant from "tiny-invariant";
 import { useStore } from "zustand";
+import { sketchfabEmbed } from "../helpers/sketchfab";
 import { createExhibitionStore } from "../helpers/exhibition-store";
 import type { ObjectLink } from "../helpers/object-links";
 import { useCanvasHighlights } from "../helpers/use-canvas-highlights";
@@ -83,12 +84,13 @@ function CanvasPreviewBlockInner({
   viewerBackground,
   ignoreCanvasBackgrounds = false,
   showCaption = true,
-  showDefaultAnnotationHover = false,
+  showDefaultAnnotationHover: defaultHover,
   isOpen: controlledIsOpen,
   onOpenChange,
 }: CanvasPreviewBlockProps) {
   const container = useRef<HTMLDivElement>(null);
   const isDelft = useIsDelftTheme();
+  const showDefaultAnnotationHover = defaultHover ?? isDelft;
   const scrollTheme = useOptionalScrollTheme();
   const metadataPopupEnabled = resolveMetadataPopupEnabled(metadataPopup, scrollTheme?.metadataPopup);
   const [uncontrolledIsOpen, setUncontrolledIsOpen] = useState(false);
@@ -128,20 +130,25 @@ function CanvasPreviewBlockInner({
     }
   }, [isOpen, autoPlay, goToStep, pause, play]);
 
-  const [hovered, setHovered] = useState<number | null>(null);
+  const [listHover, setListHover] = useState<number | null>(null);
+  const [regionHoverIndex, setRegionHoverIndex] = useState<number | null>(null);
+  const hovered = listHover ?? regionHoverIndex;
   // A touch hover has no reliable end event, so drop it when the selection moves.
-  useEffect(() => setHovered(null), [currentStep]);
+  useEffect(() => {
+    setListHover(null);
+    setRegionHoverIndex(null);
+  }, [currentStep, isOpen]);
 
   const { hoverProps } = useHover({
     onHoverStart: (e) => {
       const stepIdx = e.target.dataset.stepId;
       if (typeof stepIdx !== "undefined" && stepIdx !== "") {
         const stepIndex = Number.parseInt(stepIdx, 10);
-        setHovered(stepIndex);
+        setListHover(stepIndex);
       }
     },
     onHoverEnd: () => {
-      setHovered(null);
+      setListHover(null);
     },
   });
 
@@ -174,6 +181,11 @@ function CanvasPreviewBlockInner({
 
   invariant(canvas);
 
+  // A placeholder painting represents the model, not a tiled zoom service.
+  const model = canvas.behavior?.includes("placeholder") && steps.length === 0
+    ? canvas.rendering?.map((ref) => sketchfabEmbed(vault.get(ref))).find(Boolean)
+    : undefined;
+  const poster = model && canvas.thumbnail?.[0]?.id;
   const DetailCanvas = canvas.behavior?.includes("multi-image") ? GridPreview : ImagePreview;
   const InlineCanvas = interactive ? ImagePreview : DetailCanvas;
   const resolvedViewerBackground =
@@ -201,7 +213,7 @@ function CanvasPreviewBlockInner({
     ? objectLinks.filter((link) => link.canvasId === canvas.id && link.component)
     : EMPTY_OBJECT_LINKS;
   const compactModal = Boolean(
-    canvas.label && !canvas.summary && !canvas.seeAlso?.length && steps.length === 0 && !standaloneObjectLinks.length
+    !model && canvas.label && !canvas.summary && !canvas.seeAlso?.length && steps.length === 0 && !standaloneObjectLinks.length
   );
   const hasSidebarContent = Boolean(
     canvas.label || canvas.summary || canvas.seeAlso?.length || steps.length || standaloneObjectLinks.length
@@ -268,7 +280,7 @@ function CanvasPreviewBlockInner({
           "exhibition-canvas-panel z-10 h-full relative bg-ViewerBackground canvas-preview-transition",
           !disablePopup &&
             "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--delft-control-bar-border)]",
-          isDelft && isReady && !isOpen && !transitionScale && !interactive &&
+          isDelft && (isReady || poster) && !isOpen && !transitionScale && !interactive &&
             "motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out motion-safe:hover:scale-[1.02] motion-safe:group-hover/exhibition-block:scale-[1.02]",
           transitionScale && "hover:scale-105 transition-transform duration-1000"
         )}
@@ -297,21 +309,25 @@ function CanvasPreviewBlockInner({
       >
         {useBlurBackground ? <BlurCanvasImage /> : null}
         <Hookable type="canvasPreviewEditor" resource={canvas}>
-          <CanvasPanel.Viewer
-            containerStyle={containerStyle}
-            renderPreset={config}
-            homeOnResize
-            loadWhenVisible
-            homeCover={typeof cover === "boolean" ? cover : !hasMultipleAnnotations}
-            homePaddingPx={padding}
-            onCreated={onCreated}
-            background={resolvedViewerBackground}
-          >
-            <InlineCanvas>
-              <Highlights overlays={highlightOverlays} />
-              {inlineTargets}
-            </InlineCanvas>
-          </CanvasPanel.Viewer>
+          {poster ? (
+            <img src={poster} alt="" className="h-full w-full object-contain" loading="lazy" />
+          ) : (
+            <CanvasPanel.Viewer
+              containerStyle={containerStyle}
+              renderPreset={config}
+              homeOnResize
+              loadWhenVisible
+              homeCover={typeof cover === "boolean" ? cover : !hasMultipleAnnotations}
+              homePaddingPx={padding}
+              onCreated={onCreated}
+              background={resolvedViewerBackground}
+            >
+              <InlineCanvas>
+                <Highlights overlays={highlightOverlays} />
+                {inlineTargets}
+              </InlineCanvas>
+            </CanvasPanel.Viewer>
+          )}
         </Hookable>
       </div>
       {/* Sibling of the clickable slide surface so the button is never nested inside role="button". */}
@@ -351,6 +367,7 @@ function CanvasPreviewBlockInner({
               </button>
               <div className="relative z-10 flex h-full w-full flex-col justify-center bg-InfoBlock text-InfoBlockText overflow-y-auto overflow-x-hidden md:rounded lg:flex-row">
                 <div
+                  onMouseLeave={() => setRegionHoverIndex(null)}
                   className="exhibition-canvas-panel flex-shink-0 sticky top-0 z-20 min-h-0 flex-1 bg-ViewerBackground lg:relative lg:order-2 lg:min-w-0"
                   style={{
                     viewTransitionName: isOpen ? `canvas-preview-block-${index}` : "",
@@ -362,7 +379,15 @@ function CanvasPreviewBlockInner({
                       : {}),
                   }}
                 >
-                  {isOpen ? (
+                  {isOpen && model ? (
+                    <iframe
+                      title={getValue(canvas.label) || "3D model"}
+                      src={model}
+                      allow="autoplay; fullscreen; xr-spatial-tracking"
+                      allowFullScreen
+                      className="h-full w-full border-none"
+                    />
+                  ) : isOpen ? (
                     <CanvasPanel.Viewer
                       onCreated={(ctx) => {
                         atlas.current = ctx;
@@ -412,6 +437,10 @@ function CanvasPreviewBlockInner({
                               );
                             }
 
+                            const regionHover = showDefaultAnnotationHover ? {
+                              onMouseEnter: () => setRegionHoverIndex(index),
+                              onMouseLeave: () => setRegionHoverIndex((last) => last === index ? null : last),
+                            } : {};
                             const isHovered = hovered === index;
                             const isSelected = stepIndex === index;
                             const highlight = highlights.find(
@@ -427,15 +456,6 @@ function CanvasPreviewBlockInner({
                               borderColor: "transparent",
                               outline: "2px solid transparent",
                               outlineOffset: "4px",
-                              ...(showDefaultAnnotationHover
-                                ? {
-                                    ":hover": {
-                                      border: "2px solid transparent",
-                                      borderColor: "transparent",
-                                      outline: "2px solid rgb(250, 204, 21)",
-                                    },
-                                  }
-                                : {}),
                             };
                             const hoverStyle =
                               isHovered || isSelected
@@ -464,6 +484,7 @@ function CanvasPreviewBlockInner({
                                     e.stopPropagation();
                                     goToStep(index);
                                   }}
+                                  {...regionHover}
                                   style={hoverStyle}
                                 />
                               );
@@ -480,6 +501,7 @@ function CanvasPreviewBlockInner({
                                   goToStep(index);
                                 }}
                                 html
+                                {...regionHover}
                                 style={hoverStyle}
                               />
                             );
@@ -539,7 +561,10 @@ function CanvasPreviewBlockInner({
                               key={`step-${index}`}
                               canvas={canvas}
                               goToStep={goToStep}
-                              hoverProps={hoverProps}
+                              hoverProps={{
+                                ...hoverProps,
+                                "data-hovered": showDefaultAnnotationHover && hovered === index ? "true" : undefined,
+                              }}
                               index={index}
                               step={step}
                               stepIndex={stepIndex}
