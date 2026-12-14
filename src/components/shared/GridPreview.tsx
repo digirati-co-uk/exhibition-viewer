@@ -18,7 +18,7 @@ import { ViewerZoomControls } from "../ViewerZoomControls";
 export function ImagePreview({ children, zoom = false }: { children: ReactNode; zoom?: boolean }) {
   return (
     <CanvasPanel.RenderCanvas
-      strategies={["images"]}
+      strategies={["images", "complex-timeline"]}
       enableSizes={false}
       renderViewerControls={zoom ? () => <ViewerZoomControls /> : undefined}
     >

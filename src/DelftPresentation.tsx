@@ -154,6 +154,30 @@ export function PresentationInner(props: DelftPresentationProps) {
 
   if (!manifest) return;
 
+  const renderImageSlide = ({ canvas, index }: { canvas: CanvasNormalized; index: number }) => {
+    const isActive = step?.canvasId === canvas.id;
+    const foundLinks = (props.viewObjectLinks || []).filter((link) => link.canvasId === canvas.id);
+
+    if (canvas.behavior?.includes("splash")) {
+      return <PresentationSplashSlide key={index} canvas={canvas} index={index} manifest={manifest} />;
+    }
+
+    return (
+      <ImageBlockPresentation
+        key={index}
+        active={isActive}
+        canvas={canvas}
+        index={index}
+        objectLinks={foundLinks}
+        isFloating={isFloating}
+        floatingPosition={floatingPosition || undefined}
+        labelOnlyFloating={labelOnlyFloating}
+        ignoreCanvasBackgrounds={ignoreCanvasBackgrounds}
+        metadataPopup={metadataPopup}
+      />
+    );
+  };
+
   return (
     <ExhibitionThemeProvider theme={resolvedTheme}>
       <div
@@ -193,30 +217,13 @@ export function PresentationInner(props: DelftPresentationProps) {
                   />
                 );
               },
-              images: ({ canvas, index, strategy }) => {
-                const isActive = step?.canvasId === canvas.id;
-                const foundLinks = (props.viewObjectLinks || []).filter((link) => link.canvasId === canvas.id);
-
-                if (canvas.behavior?.includes("splash")) {
-                  return <PresentationSplashSlide key={index} canvas={canvas} index={index} manifest={manifest} />;
-                }
-
-                return (
-                  <ImageBlockPresentation
-                    key={index}
-                    active={isActive}
-                    canvas={canvas}
-                    index={index}
-                    objectLinks={foundLinks}
-                    isFloating={isFloating}
-                    floatingPosition={floatingPosition || undefined}
-                    labelOnlyFloating={labelOnlyFloating}
-                    ignoreCanvasBackgrounds={ignoreCanvasBackgrounds}
-                    metadataPopup={metadataPopup}
-                  />
-                );
-              },
-
+              images: renderImageSlide,
+              // A duration on a still slide controls autoplay. The vault also
+              // reports these paintings as a timeline, even without AV media.
+              "complex-timeline": ({ canvas, index, strategy }) =>
+                strategy.items.length > 0 && strategy.items.every((item) => item.type === "Image")
+                  ? renderImageSlide({ canvas, index })
+                  : null,
               media: ({ canvas, index, strategy }) => {
                 const isActive = step?.canvasId === canvas.id;
                 return (
