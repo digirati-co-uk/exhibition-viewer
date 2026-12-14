@@ -33,7 +33,7 @@ export function BaseExhibitionBlock(props: BaseExhibitionBlockProps) {
     <BaseGridSection
       id={id || `${index}`}
       enabled={scrollEnabled}
-      className={twMerge(className, "cut-corners relative", !showSummary && "aspect-square lg:aspect-auto")}
+      className={twMerge(className, "group/exhibition-block cut-corners relative", !showSummary && "aspect-square lg:aspect-auto")}
       data-info-top={isTop}
       data-info-right={isRight}
       data-info-bottom={isBottom}

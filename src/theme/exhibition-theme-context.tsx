@@ -9,6 +9,11 @@ export function ExhibitionThemeProvider({ theme, children }: { theme: Exhibition
   return <ExhibitionThemeContext.Provider value={theme}>{children}</ExhibitionThemeContext.Provider>;
 }
 
+/** For Delft-only presentation details. Outside a provider the viewer is Delft. */
+export function useIsDelftTheme() {
+  return (useContext(ExhibitionThemeContext)?.preset ?? "delft") === "delft";
+}
+
 export const ExhibitionDialog = Object.assign(
   function ExhibitionDialog({ className, style, ...props }: any) {
     const theme = useContext(ExhibitionThemeContext);

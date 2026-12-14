@@ -22,7 +22,7 @@ export function VisibleAnnotationsListingItem({
   hoverProps: any;
   goToStep?: (step: number) => void;
 }) {
-  const { label, summary, isActive, showBody, showSummary, toShow, labelField, summaryField, bodyContext } = useStepDetails(canvas, step);
+  const { label, summary, showBody, showSummary, toShow, labelField, summaryField, bodyContext } = useStepDetails(canvas, step);
 
   const itemRef = useRef<HTMLDivElement>(null);
   const marks = usePreviewMarks();
@@ -51,7 +51,7 @@ export function VisibleAnnotationsListingItem({
       onClick={() => goToStep?.(index)}
       role={goToStep ? "button" : undefined}
       tabIndex={goToStep ? 0 : undefined}
-      aria-current={isActive ? "step" : undefined}
+      aria-current={index === stepIndex ? "step" : undefined}
       onKeyDown={goToStep ? (event) => {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();

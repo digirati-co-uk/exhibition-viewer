@@ -26,7 +26,9 @@ function LivePaintingText({ item, canvasId, className }: PaintingTextProps) {
   // A value edit does not invalidate ownership while the strategy catches up.
   const bodyId = useMemo(() => {
     const bodies = vault.get(references || []);
-    const textBodies = bodies.filter((body) => body?.type === "TextualBody");
+    const textBodies = bodies.filter(
+      (body): body is Extract<typeof body, { type: "TextualBody" }> => body?.type === "TextualBody",
+    );
     if (bodies.length === 1 && textBodies[0] && !Array.isArray(textBodies[0].language)) return textBodies[0].id;
     const matching = textBodies.filter((body) => (body.language || "none") === displayedLanguage && body.value === displayedText);
     return matching.length === 1 ? matching[0].id : undefined;

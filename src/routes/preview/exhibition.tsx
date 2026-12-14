@@ -125,6 +125,7 @@ function ConnectedExhibitionPreview({
   ignoreCanvasBackgrounds,
   themePreset,
   disablePresentation,
+  viewerOptions,
   ExhibitionComponent = DelftExhibition,
 }: {
   origin?: string;
@@ -135,6 +136,7 @@ function ConnectedExhibitionPreview({
   ignoreCanvasBackgrounds?: boolean;
   themePreset: ExhibitionThemeConfig["preset"];
   disablePresentation?: boolean;
+  viewerOptions?: DelftExhibitionProps["options"];
   ExhibitionComponent?: ComponentType<DelftExhibitionProps>;
 }) {
   const [connection, setConnection] = useState<{
@@ -213,7 +215,7 @@ function ConnectedExhibitionPreview({
             skipLoadManifest
             language="en"
             viewObjectLinks={NO_OBJECT_LINKS}
-            options={{ cutCorners, fullTitleBar, showProgressBar, tableOfContentsPlacement, ignoreCanvasBackgrounds, disablePresentation }}
+            options={{ ...viewerOptions, cutCorners, fullTitleBar, showProgressBar, tableOfContentsPlacement, ignoreCanvasBackgrounds, disablePresentation }}
             theme={{ preset: themePreset } satisfies Partial<ExhibitionThemeConfig>}
           />
         </div>

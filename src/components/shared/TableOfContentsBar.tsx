@@ -2,15 +2,55 @@ import { previewField, usePreviewMarks } from "@/components/PreviewFields";
 import { ExhibitionDialog as Dialog } from "@/theme/exhibition-theme-context";
 import { createRangeHelper } from "@iiif/helpers";
 import type { InternationalString } from "@iiif/presentation-3";
-import { useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { usePress } from "react-aria";
 import { LocaleString, useManifest, useVault, useVaultSelector } from "react-iiif-vault";
 import { twMerge } from "tailwind-merge";
 import { useHashValue } from "../../helpers/use-hash-value";
 import { ContentsIcon } from "../icons/ContentsIcon";
 import { TableOfContents } from "./TableOfContents";
-import { parseCanvasNavigationIndex } from "../../helpers/canvas-navigation";
+import { getCanvasNavigationId, parseCanvasNavigationIndex } from "../../helpers/canvas-navigation";
 import { findCurrentTableOfContentsItem, type TableOfContentsItem } from "../../helpers/range-navigation";
+
+// A range heading and its first canvas can be in view together. Track the
+// heading at the top edge rather than whichever canvas last crossed 75%.
+function useVisibleRange(items?: TableOfContentsItem[]) {
+  const [visible, setVisible] = useState<TableOfContentsItem | null>(null);
+  useEffect(() => {
+    if (!items?.length) {
+      setVisible(null);
+      return;
+    }
+    let frame = 0;
+    const refresh = () => {
+      frame = 0;
+      let current: TableOfContentsItem | null = null;
+      for (const item of items) {
+        const heading = document.getElementById(item.targetId) ??
+          (item.canvasIndex === undefined ? null : document.getElementById(getCanvasNavigationId(item.canvasIndex)));
+        if (!heading) continue;
+        if (heading.getBoundingClientRect().top > 40) {
+          current ??= item;
+          break;
+        }
+        current = item;
+      }
+      setVisible(current);
+    };
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(refresh);
+    };
+    schedule();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    };
+  }, [items]);
+  return visible;
+}
 
 export function TableOfContentsBar({
   initialOpen = false,
@@ -55,9 +95,10 @@ export function TableOfContentsBar({
   const items = useMemo(() => (tree?.items
     ? tree.items.map((item) => {
         const sourceId = item.type === "Canvas" ? item.resource?.source?.id || item.id : item.id;
+        const first = item.firstCanvas?.source;
         return {
           ...item,
-          canvasId: item.firstCanvas?.source?.id || item.id,
+          canvasId: (typeof first === "string" ? first : first?.id) || item.id,
           labelSource: { id: sourceId, type: item.type },
         };
       })
@@ -68,11 +109,12 @@ export function TableOfContentsBar({
       })))
     .filter((item) => item.canvasId !== excludedCanvasId), [tree, canvases, excludedCanvasId]);
 
+  const visibleRange = useVisibleRange(instantNavigation ? rangeItems : undefined);
   const hashAsNumber = parseCanvasNavigationIndex(hash);
   // Single-canvas previews use a local slide index, not the manifest index.
   const currentItem = enabledCanvasId
     ? canvases?.find((canvas) => canvas.id === enabledCanvasId)
-    : (rangeItems?.length ? findCurrentTableOfContentsItem(rangeItems, hash) : null) ??
+    : visibleRange ?? (rangeItems?.length ? findCurrentTableOfContentsItem(rangeItems, hash) : null) ??
       (hashAsNumber === null ? null : canvases?.[hashAsNumber]);
 
   const [isTocOpen, setTocOpen] = useState(initialOpen);

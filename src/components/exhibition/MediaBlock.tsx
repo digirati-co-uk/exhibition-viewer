@@ -1,6 +1,6 @@
 import { PreviewArea, PreviewFieldText, previewField, usePreviewMarks } from "@/components/PreviewFields";
 import { CloseIcon } from "@/components/icons/CloseIcon";
-import { ExhibitionDialog as Dialog } from "@/theme/exhibition-theme-context";
+import { ExhibitionDialog as Dialog, useIsDelftTheme } from "@/theme/exhibition-theme-context";
 import { getValue } from "@iiif/helpers";
 import type { CanvasNormalized } from "@iiif/presentation-3-normalized";
 import { Suspense, lazy, useState } from "react";
@@ -37,6 +37,7 @@ export function MediaBlock(props: MediaBlockProps) {
 }
 
 function VideoMediaBlock(props: MediaBlockProps) {
+  const isDelft = useIsDelftTheme();
   const marks = usePreviewMarks();
   const [isOpen, setIsOpen] = useState(false);
   const thumbnail = useThumbnail({ width: 1024, height: 1024 });
@@ -68,7 +69,9 @@ function VideoMediaBlock(props: MediaBlockProps) {
           aria-label={`Play ${getValue(label) || "media"}`}
           {...pressProps}
         >
-          <img className="h-full w-full object-cover" src={thumbnail?.id} alt={getValue(label) || "Media thumbnail"} />
+          <img className={isDelft && !isOpen
+            ? "h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out motion-safe:group-hover/exhibition-block:scale-[1.02]"
+            : "h-full w-full object-cover"} src={thumbnail?.id} alt={getValue(label) || "Media thumbnail"} />
         </button>
         <PreviewArea
           offers={[

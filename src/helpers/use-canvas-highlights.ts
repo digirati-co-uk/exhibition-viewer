@@ -27,7 +27,7 @@ function getLoadedStylesheets(...annotations: Annotation[]) {
   return Object.keys(stylesheets).length ? stylesheets : undefined;
 }
 
-function getHighlightTarget(target: Annotation["target"]) {
+function getHighlightTarget(target: unknown) {
   if (!target || typeof target !== "object" || Array.isArray(target)) return target;
   return Array.isArray((target as any).selector) && (target as any).selector.length === 1
     ? { ...(target as any), selector: (target as any).selector[0] }
@@ -60,7 +60,7 @@ export function useCanvasHighlights() {
         if (target.type !== "Canvas") return null;
 
         return {
-          ...expandTarget(getHighlightTarget(annotation.target as any) as any, {
+          ...expandTarget(getHighlightTarget(annotation.target) as any, {
             loadedStylesheets: getLoadedStylesheets(annotation as any),
           }),
           annotationId: annotation.id,

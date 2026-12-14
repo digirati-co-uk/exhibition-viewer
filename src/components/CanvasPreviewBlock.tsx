@@ -2,7 +2,7 @@ import { useAtlasEditing } from "@/components/shared/AtlasEditTargets";
 import { PreviewFieldText, previewField, usePreviewMarks } from "@/components/PreviewFields";
 import { CloseIcon } from "@/components/icons/CloseIcon";
 import { HTMLPortal, type DefaultPresetOptions, type Preset, type Runtime } from "@atlas-viewer/atlas";
-import { ExhibitionDialog as Dialog } from "@/theme/exhibition-theme-context";
+import { ExhibitionDialog as Dialog, useIsDelftTheme } from "@/theme/exhibition-theme-context";
 import { getValue } from "@iiif/helpers";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useHover } from "react-aria";
@@ -17,11 +17,11 @@ import { withViewTransition } from "../helpers/with-view-transition";
 import { Hookable } from "./EditorHooks";
 import { ObjectLinks } from "./shared/ObjectLinks";
 import { RenderSeeAlso } from "./RenderSeeAlso";
-import { ViewerZoomControls } from "./ViewerZoomControls";
 import { VisibleAnnotationsListingItem } from "./VisibleAnnotationListItem";
 import { CanvasMetadataPopup } from "./shared/CanvasMetadataPopup";
 import { resolveMetadataPopupEnabled } from "../helpers/canvas-metadata";
 import { useOptionalScrollTheme } from "../theme/scroll-theme";
+import { GridPreview, ImagePreview } from "./shared/GridPreview";
 import { BlurCanvasImage } from "./shared/BlurCanvasImage";
 import { TOUR_MARKER_PORTAL_PROPS, TourMarkerButton, type TourMarkerStyle } from "./shared/NonLinearTourCanvas";
 
@@ -54,6 +54,9 @@ export interface CanvasPreviewBlockProps {
   ignoreCanvasBackgrounds?: boolean;
   showCaption?: boolean;
   showDefaultAnnotationHover?: boolean;
+  /** Controls the details popup, so something outside the image can open it. */
+  isOpen?: boolean;
+  onOpenChange?: (isOpen: boolean) => void;
 }
 
 const EMPTY_OBJECT_LINKS: ObjectLink[] = [];
@@ -81,11 +84,16 @@ function CanvasPreviewBlockInner({
   ignoreCanvasBackgrounds = false,
   showCaption = true,
   showDefaultAnnotationHover = false,
+  isOpen: controlledIsOpen,
+  onOpenChange,
 }: CanvasPreviewBlockProps) {
   const container = useRef<HTMLDivElement>(null);
+  const isDelft = useIsDelftTheme();
   const scrollTheme = useOptionalScrollTheme();
   const metadataPopupEnabled = resolveMetadataPopupEnabled(metadataPopup, scrollTheme?.metadataPopup);
-  const [isOpen, setIsOpen] = useState(false);
+  const [uncontrolledIsOpen, setUncontrolledIsOpen] = useState(false);
+  const isOpen = controlledIsOpen ?? uncontrolledIsOpen;
+  const setIsOpen = onOpenChange ?? setUncontrolledIsOpen;
   const vault = useVault();
   const marks = usePreviewMarks();
   const canvas = useCanvas();
@@ -97,6 +105,7 @@ function CanvasPreviewBlockInner({
         canvases: [canvas as any],
         objectLinks,
         firstStep: false,
+        initialStep: -1,
       }),
     [vault, canvas, objectLinks]
   );
@@ -120,6 +129,8 @@ function CanvasPreviewBlockInner({
   }, [isOpen, autoPlay, goToStep, pause, play]);
 
   const [hovered, setHovered] = useState<number | null>(null);
+  // A touch hover has no reliable end event, so drop it when the selection moves.
+  useEffect(() => setHovered(null), [currentStep]);
 
   const { hoverProps } = useHover({
     onHoverStart: (e) => {
@@ -163,6 +174,8 @@ function CanvasPreviewBlockInner({
 
   invariant(canvas);
 
+  const DetailCanvas = canvas.behavior?.includes("multi-image") ? GridPreview : ImagePreview;
+  const InlineCanvas = interactive ? ImagePreview : DetailCanvas;
   const resolvedViewerBackground =
     !ignoreCanvasBackgrounds && typeof (canvas as any).backgroundColor === "string"
       ? (canvas as any).backgroundColor
@@ -189,6 +202,9 @@ function CanvasPreviewBlockInner({
     : EMPTY_OBJECT_LINKS;
   const compactModal = Boolean(
     canvas.label && !canvas.summary && !canvas.seeAlso?.length && steps.length === 0 && !standaloneObjectLinks.length
+  );
+  const hasSidebarContent = Boolean(
+    canvas.label || canvas.summary || canvas.seeAlso?.length || steps.length || standaloneObjectLinks.length
   );
   const inlineTargets = useAtlasEditing({ canvasId: canvas.id, width: canvas.width, height: canvas.height, regions: highlights });
   const dialogTargets = useAtlasEditing({
@@ -252,6 +268,8 @@ function CanvasPreviewBlockInner({
           "exhibition-canvas-panel z-10 h-full relative bg-ViewerBackground canvas-preview-transition",
           !disablePopup &&
             "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--delft-control-bar-border)]",
+          isDelft && isReady && !isOpen && !transitionScale && !interactive &&
+            "motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out motion-safe:hover:scale-[1.02] motion-safe:group-hover/exhibition-block:scale-[1.02]",
           transitionScale && "hover:scale-105 transition-transform duration-1000"
         )}
         role={disablePopup ? undefined : "button"}
@@ -289,10 +307,10 @@ function CanvasPreviewBlockInner({
             onCreated={onCreated}
             background={resolvedViewerBackground}
           >
-            <CanvasPanel.RenderCanvas strategies={["images"]} enableSizes={false}>
+            <InlineCanvas>
               <Highlights overlays={highlightOverlays} />
               {inlineTargets}
-            </CanvasPanel.RenderCanvas>
+            </InlineCanvas>
           </CanvasPanel.Viewer>
         </Hookable>
       </div>
@@ -358,11 +376,7 @@ function CanvasPreviewBlockInner({
                       loadWhenVisible
                       background={resolvedViewerBackground}
                     >
-                      <CanvasPanel.RenderCanvas
-                        strategies={["images"]}
-                        enableSizes={false}
-                        renderViewerControls={() => <ViewerZoomControls />}
-                      >
+                      <DetailCanvas zoom>
                         <Highlights overlays={highlightOverlays} />
 
                         {steps.map((step, index) => {
@@ -473,7 +487,7 @@ function CanvasPreviewBlockInner({
                           return null;
                         })}
                         {dialogTargets}
-                      </CanvasPanel.RenderCanvas>
+                      </DetailCanvas>
                     </CanvasPanel.Viewer>
                   ) : null}
                   {compactModal ? (
@@ -491,7 +505,7 @@ function CanvasPreviewBlockInner({
                     </div>
                   ) : null}
                 </div>
-                {compactModal ? null : (
+                {compactModal || !hasSidebarContent ? null : (
                   <div className="z-10 max-h-[40vh] w-full overflow-y-auto text-InfoBlockText lg:order-1 lg:max-h-[100vh] lg:max-w-md">
                     {canvas.label || canvas.summary || canvas.seeAlso?.length ? (
                       <div className="mb-4 bg-InfoBlock text-InfoBlockText px-8" {...marks.missingText(canvas, ["label", "summary"])}>

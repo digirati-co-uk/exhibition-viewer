@@ -100,7 +100,7 @@ function flattenRangeItems(
         id: node.id,
         type: node.type,
         label: node.label,
-        canvasId,
+        canvasId: canvasId ?? undefined,
         canvasIndex,
         targetId: target!.targetId,
         depth,
