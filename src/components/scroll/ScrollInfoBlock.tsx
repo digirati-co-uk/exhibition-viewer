@@ -8,7 +8,7 @@ import { useScrollTheme } from "@/theme/scroll-theme";
 import type { CanvasNormalized } from "@iiif/presentation-3-normalized";
 import { Suspense } from "react";
 import type { TextualContentStrategy } from "react-iiif-vault";
-import { useIIIFLanguage, useVault } from "react-iiif-vault";
+import { useIIIFLanguage } from "react-iiif-vault";
 import { twMerge } from "tailwind-merge";
 
 export interface ScrollInfoBlockProps {
@@ -24,9 +24,13 @@ export function ScrollInfoBlock({ id, index, canvas, strategy, scrollEnabled }: 
   const { infoBlock, metadataPopup } = useScrollTheme();
   const locale = useIIIFLanguage();
   const items = getItemsByLocale(strategy.items, locale);
-  const vault = useVault();
-  const annotationPage = vault.get(canvas.annotations || []);
-  const annotations = vault.get(annotationPage.flatMap((page) => page?.items || []));
+  const painted = items.length ? (
+    <div className="space-y-4 text-lg leading-relaxed">
+      {items.map((item, index) => (
+        <PaintingText key={item.annotationId + ":" + index} item={item} canvasId={canvas.id} />
+      ))}
+    </div>
+  ) : null;
 
   return (
     <BaseGridSection
@@ -44,17 +48,11 @@ export function ScrollInfoBlock({ id, index, canvas, strategy, scrollEnabled }: 
           </h2>
         ) : null}
 
-        {annotations.length ? (
+        {canvas.annotations?.length ? (
           <Suspense fallback={<div className="opacity-60">Read more</div>}>
-            <InfoBlockContentsInner className={infoBlock.innerClassName} />
+            <InfoBlockContentsInner className={infoBlock.innerClassName} fallback={painted} />
           </Suspense>
-        ) : items.length ? (
-          <div className="space-y-4 text-lg leading-relaxed">
-            {items.map((item, idx) => (
-              <PaintingText key={idx} item={item} canvasId={canvas.id} />
-            ))}
-          </div>
-        ) : null}
+        ) : painted}
       </div>
     </BaseGridSection>
   );
