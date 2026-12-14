@@ -80,9 +80,10 @@ export function TableOfContentsBar({
   instantNavigation?: boolean;
 }) {
   const marks = usePreviewMarks();
-  const [hash] = useHashValue(() => {
-    // custom on change.
-    setTocOpen(false);
+  const [hash] = useHashValue((next) => {
+    // A section becoming visible during initial layout also emits a virtual
+    // hash. Keep the full-page menu open until navigation changes the URL.
+    if (!instantNavigation || window.location.hash.slice(1) === next) setTocOpen(false);
   });
   const manifest = useManifest();
   const vault = useVault();
