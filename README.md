@@ -473,6 +473,15 @@ Explore the viewer variations with sample exhibitions at:
 
 ---
 
+## Releasing to npm
+
+1. Run **Create Release PR** in GitHub Actions on `main` and choose a patch, minor, or major bump. The action opens a draft PR from `release/next` or updates the existing release PR with generated notes.
+2. Review the version and notes, mark the PR ready, and merge it. **Release NPM package** builds, tests, and checks the package at the merge commit, publishes the resulting tarball to npm, and creates a matching GitHub release and tag.
+
+A pushed `v*` tag also starts the release workflow if it matches `package.json`. Stable versions publish under `latest`, and prereleases publish under `next`.
+
+The npm trusted publisher uses GitHub Actions with organization `digirati-co-uk`, repository `exhibition-viewer`, workflow `release.yml`, and **Allow npm publish** enabled. [npm package settings](https://www.npmjs.com/package/exhibition-viewer/access)
+
 ## License
 
 MIT © [Digirati](https://digirati.com)
