@@ -4,11 +4,10 @@
   "version": "1.0.14",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
-  "bugs": "https://github.com/digirati-co-uk/heritage.tudelft.nl/issues",
+  "bugs": "https://github.com/digirati-co-uk/exhibition-viewer/issues",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/digirati-co-uk/heritage.tudelft.nl.git",
-    "directory": "packages/delft-exhibition-viewer"
+    "url": "git+https://github.com/digirati-co-uk/exhibition-viewer.git"
   },
   "files": [
     "dist"
