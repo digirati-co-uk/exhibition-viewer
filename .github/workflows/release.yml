@@ -59,7 +59,7 @@ jobs:
       - run: pnpm run lint
       - name: Pack checked build
         run: npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
-      - uses: actions/upload-artifact@b7c566a772e6b6fb58ed0dc250532a479d7789f # v6.0.0
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: npm-package
           path: ${{ runner.temp }}/exhibition-viewer-${{ steps.version.outputs.version }}.tgz
