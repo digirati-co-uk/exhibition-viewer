@@ -242,6 +242,7 @@ function CanvasPreviewBlockInner({
       if (!canvasRenderer) {
         setIsReady(true);
         clear();
+        return;
       }
       if ((canvasRenderer as any).isReady()) {
         preset.runtime.updateNextFrame();
@@ -280,6 +281,8 @@ function CanvasPreviewBlockInner({
           "exhibition-canvas-panel z-10 h-full relative bg-ViewerBackground canvas-preview-transition",
           !disablePopup &&
             "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--delft-control-bar-border)]",
+          isDelft && !interactive && !poster &&
+            (isReady ? "motion-safe:[&>.atlas-container]:transition-opacity motion-safe:[&>.atlas-container]:duration-300" : "motion-safe:[&>.atlas-container]:opacity-0"),
           isDelft && (isReady || poster) && !isOpen && !transitionScale && !interactive &&
             "motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out motion-safe:hover:scale-[1.02] motion-safe:group-hover/exhibition-block:scale-[1.02]",
           transitionScale && "hover:scale-105 transition-transform duration-1000"
