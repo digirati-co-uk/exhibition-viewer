@@ -2,6 +2,8 @@ import { BaseGridSection } from "@/components/shared/BaseGridSection";
 import type { TableOfContentsItem } from "@/helpers/range-navigation";
 import { LocaleString } from "react-iiif-vault";
 
+const anchorScrollStyle = { scrollMarginTop: "var(--exv-scroll-header-height, 0px)" };
+
 export function RangeTitleBlock({
   items,
   isFirstRangeTitle = false,
@@ -27,7 +29,7 @@ export function RangeTitleBlock({
         id={blockTargetId}
         enabled={scrollEnabled}
         className={`col-span-12 w-full pr-5 pb-6 text-black ${isFirstRangeTitle ? "pt-0" : "pt-12"}`}
-        style={{ scrollMarginTop: 0 }}
+        style={anchorScrollStyle}
       >
         <div className="flex flex-col gap-4">
           {titleItems.map((item) => (
@@ -35,7 +37,7 @@ export function RangeTitleBlock({
               key={item.id}
               id={item.targetId === blockTargetId ? undefined : item.targetId}
               className="text-4xl font-normal"
-              style={{ scrollMarginTop: 0 }}
+              style={anchorScrollStyle}
             >
               <LocaleString>{item.label}</LocaleString>
             </h2>
@@ -51,9 +53,9 @@ function RangeTargetAnchors({ items, className = "" }: { items: TableOfContentsI
   if (!items.length) return null;
 
   return (
-    <div aria-hidden="true" className={`h-0 overflow-hidden ${className}`} style={{ scrollMarginTop: 0 }}>
+    <div aria-hidden="true" className={`h-0 overflow-hidden ${className}`}>
       {items.map((item) => (
-        <span key={item.targetId} id={item.targetId} className="block h-0" style={{ scrollMarginTop: 0 }} />
+        <span key={item.targetId} id={item.targetId} className="block h-0" style={anchorScrollStyle} />
       ))}
     </div>
   );

@@ -1,5 +1,6 @@
 import { PreviewFieldText, previewField, usePreviewMarks } from "@/components/PreviewFields";
 import { getClassName } from "@/helpers/exhibition";
+import { hasSelectedText, isInteractiveElement } from "@/helpers/text-block-interaction";
 import { useCanvas } from "react-iiif-vault";
 import { twMerge } from "tailwind-merge";
 import { BaseGridSection } from "../shared/BaseGridSection";
@@ -9,6 +10,7 @@ interface BaseExhibitionBlockProps {
   index: number;
   scrollEnabled?: boolean;
   fullWidthGrid?: boolean;
+  onSummaryClick?: () => void;
   children: React.ReactNode;
 }
 
@@ -61,7 +63,15 @@ export function BaseExhibitionBlock(props: BaseExhibitionBlockProps) {
             className={twMerge(
               "cut-corners flex flex-col bg-InfoBlock text-InfoBlockText overflow-y-auto p-5 md:w-1/3",
               (isBottom || isTop) && "w-full md:w-full",
+              props.onSummaryClick && "exhibition-summary-click-target cursor-pointer",
             )}
+            onClick={props.onSummaryClick ? (event) => {
+              if (event.defaultPrevented || isInteractiveElement(event.target) || hasSelectedText()) {
+                return;
+              }
+
+              props.onSummaryClick?.();
+            } : undefined}
           >
             <div
               className={twMerge(

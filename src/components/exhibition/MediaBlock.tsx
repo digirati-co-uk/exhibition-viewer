@@ -41,8 +41,9 @@ function VideoMediaBlock(props: MediaBlockProps) {
   const [isOpen, setIsOpen] = useState(false);
   const thumbnail = useThumbnail({ width: 1024, height: 1024 });
   const media = props.strategy.media as SingleYouTubeVideo;
+  const openMedia = () => setIsOpen(true);
   const { pressProps } = usePress({
-    onPress: () => setIsOpen(true),
+    onPress: openMedia,
   });
   const { pressProps: closePressProps } = usePress({
     onPress: () => setIsOpen(false),
@@ -58,6 +59,7 @@ function VideoMediaBlock(props: MediaBlockProps) {
       index={props.index}
       scrollEnabled={props.scrollEnabled}
       fullWidthGrid={props.fullWidthGrid}
+      onSummaryClick={openMedia}
     >
       <div className="relative h-full w-full">
         <button
@@ -85,59 +87,62 @@ function VideoMediaBlock(props: MediaBlockProps) {
       >
         <div className="fixed modal-top left-0 right-0 bottom-0 bg-BackgroundOverlay" aria-hidden="true" />
         <div className="mobile-height fixed modal-top left-0 right-0 bottom-0 flex w-screen items-center p-4">
-          <button
-            type="button"
-            aria-label="Close media"
-            className="absolute right-6 top-6 z-20 flex h-16 w-16 items-center justify-center rounded bg-ControlBar hover:bg-ControlHover"
-            {...closePressProps}
-          >
-            <CloseIcon fill="#fff" />
-          </button>
-          <Dialog.Panel className="relative flex h-full w-full flex-col justify-center overflow-y-auto overflow-x-hidden rounded bg-InfoBlock text-InfoBlockText">
-            <div className="relative w-full h-full flex-1">
-              <PreviewArea
-                offers={[
-                  { field: previewField(annotation, "/body", { canvasId: props.canvas.id, annotationId: annotation?.id }), label: "Video" },
-                ]}
-              />
-              {media.type === "VideoYouTube" ? (
-                <iframe
-                  title="YouTube video player"
-                  className="h-full w-full border-none object-cover"
-                  src={getYouTubeEmbedUrl((media as SingleYouTubeVideo).youTubeId)}
-                  // @ts-ignore
-                  referrerPolicy="no-referrer compute-pressure"
-                  sandbox="allow-scripts allow-same-origin allow-presentation"
+          {/* A touch on the close button must count as an interaction inside the panel. */}
+          <Dialog.Panel className="h-full w-full">
+            <button
+              type="button"
+              aria-label="Close media"
+              className="absolute right-6 top-6 z-20 flex h-16 w-16 items-center justify-center rounded bg-ControlBar hover:bg-ControlHover"
+              {...closePressProps}
+            >
+              <CloseIcon fill="#fff" />
+            </button>
+            <div className="relative flex h-full w-full flex-col justify-center overflow-y-auto overflow-x-hidden rounded bg-InfoBlock text-InfoBlockText">
+              <div className="relative w-full h-full flex-1">
+                <PreviewArea
+                  offers={[
+                    { field: previewField(annotation, "/body", { canvasId: props.canvas.id, annotationId: annotation?.id }), label: "Video" },
+                  ]}
                 />
-              ) : (
-                <Suspense>
-                  <IIIFMediaPlayer
-                    className="absolute bottom-0 left-0 right-0 top-0 z-10"
-                    poster={thumbnail?.id}
-                    // autoPlay
-                    media={{
-                      duration: media.duration,
-                      format: "video/mp4",
-                      url: media.url,
-                    }}
+                {media.type === "VideoYouTube" ? (
+                  <iframe
+                    title="YouTube video player"
+                    className="h-full w-full border-none object-cover"
+                    src={getYouTubeEmbedUrl((media as SingleYouTubeVideo).youTubeId)}
+                    // @ts-ignore
+                    referrerPolicy="no-referrer compute-pressure"
+                    sandbox="allow-scripts allow-same-origin allow-presentation"
                   />
-                </Suspense>
-              )}
-            </div>
-            {label || summary ? (
-              <div className="p-8 text-InfoBlockText" {...marks.missingText(props.canvas, ["label", "summary"])}>
-                {label ? (
-                  <h3 className="mb-2 uppercase">
-                    <PreviewFieldText field={previewField(props.canvas?.label || !annotation?.label ? props.canvas : annotation, "/label", { canvasId: props.canvas?.id })}>{label}</PreviewFieldText>
-                  </h3>
-                ) : null}
-                {summary ? (
-                  <PreviewFieldText field={previewField(props.canvas?.summary || !annotation?.summary ? props.canvas : annotation, "/summary", { canvasId: props.canvas?.id })} as="div" enableDangerouslySetInnerHTML>
-                    {summary}
-                  </PreviewFieldText>
-                ) : null}
+                ) : (
+                  <Suspense>
+                    <IIIFMediaPlayer
+                      className="absolute bottom-0 left-0 right-0 top-0 z-10"
+                      poster={thumbnail?.id}
+                      // autoPlay
+                      media={{
+                        duration: media.duration,
+                        format: "video/mp4",
+                        url: media.url,
+                      }}
+                    />
+                  </Suspense>
+                )}
               </div>
-            ) : null}
+              {label || summary ? (
+                <div className="p-8 text-InfoBlockText" {...marks.missingText(props.canvas, ["label", "summary"])}>
+                  {label ? (
+                    <h3 className="mb-2 uppercase">
+                      <PreviewFieldText field={previewField(props.canvas?.label || !annotation?.label ? props.canvas : annotation, "/label", { canvasId: props.canvas?.id })}>{label}</PreviewFieldText>
+                    </h3>
+                  ) : null}
+                  {summary ? (
+                    <PreviewFieldText field={previewField(props.canvas?.summary || !annotation?.summary ? props.canvas : annotation, "/summary", { canvasId: props.canvas?.id })} as="div" enableDangerouslySetInnerHTML>
+                      {summary}
+                    </PreviewFieldText>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
           </Dialog.Panel>
         </div>
       </Dialog>

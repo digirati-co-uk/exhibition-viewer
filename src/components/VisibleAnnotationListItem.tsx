@@ -1,3 +1,4 @@
+import { ObjectLinks } from "@/components/shared/ObjectLinks";
 import { PreviewFieldText, previewField, usePreviewMarks } from "@/components/PreviewFields";
 import type { Canvas } from "@iiif/presentation-3";
 import type { CanvasNormalized } from "@iiif/presentation-3-normalized";
@@ -86,7 +87,7 @@ export function VisibleAnnotationsListingItem({
             return null;
           })
         : null}
-      {step.objectLink ? (step.objectLink as any).component : null}
+      <ObjectLinks step={step} />
     </div>
   );
 }

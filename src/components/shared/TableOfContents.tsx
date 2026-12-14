@@ -1,15 +1,28 @@
 import { PreviewFieldText, previewField } from "@/components/PreviewFields";
 import type { PreviewField } from "@/helpers/manifest-editor-preview";
 import type { InternationalString } from "@iiif/presentation-3";
-import type { MouseEvent } from "react";
+import { useMemo, type MouseEvent } from "react";
 import { useManifest, useVaultSelector } from "react-iiif-vault";
 import { twMerge } from "tailwind-merge";
 import { useHashValue } from "@/helpers/use-hash-value";
 import { IIIFIcon } from "@/components/icons/IIIFIcon";
 import { getCanvasNavigationHref, parseCanvasNavigationIndex } from "@/helpers/canvas-navigation";
+import { scrollElementIntoViewInstantly } from "@/helpers/instant-scroll";
+import { findCurrentTableOfContentsItem, type TableOfContentsItem } from "@/helpers/range-navigation";
+
+type ContentsEntry = {
+  id?: string;
+  canvasId?: string;
+  canvasIndex?: number;
+  label?: InternationalString | null;
+  labelSource?: { id: string; type: "Canvas" | "Range" };
+  targetId?: string;
+  depth?: number;
+};
 
 export function TableOfContents({
   items,
+  rangeItems,
   canvasIndexes,
   treeLabel,
   treeLabelField,
@@ -19,21 +32,63 @@ export function TableOfContents({
 }: {
   treeLabel?: InternationalString | null;
   treeLabelField?: PreviewField;
-  items: {
-    id?: string;
-    canvasId?: string;
-    label?: InternationalString | null;
-    labelSource?: { id: string; type: "Canvas" | "Range" };
-  }[];
+  items: ContentsEntry[];
+  rangeItems?: TableOfContentsItem[];
   canvasIndexes?: ReadonlyMap<string, number>;
   enabledCanvasId?: string;
   showManifestDetails?: boolean;
   instantNavigation?: boolean;
 }) {
   const manifest = useManifest();
-  const labelSources = useVaultSelector((_, vault) => items.map(({ labelSource }) => labelSource ? vault.get(labelSource) : null), [items]);
-  const [hash] = useHashValue();
+  const entries = useMemo<ContentsEntry[]>(
+    () => rangeItems?.length
+      ? rangeItems.map((item) => ({ ...item, labelSource: { id: item.id, type: item.type } }))
+      : items,
+    [items, rangeItems],
+  );
+  const labelSources = useVaultSelector(
+    (_, vault) => entries.map(({ labelSource }) => labelSource ? vault.get(labelSource) : null),
+    [entries],
+  );
+  const [hash, setHash] = useHashValue();
   const hashAsNumber = parseCanvasNavigationIndex(hash);
+  const activeRange = rangeItems?.length ? findCurrentTableOfContentsItem(rangeItems, hash) : null;
+  let topLevelIndex = 0;
+
+  function navigate(event: MouseEvent<HTMLElement>, href: string, canvasHref: string) {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey
+    ) return;
+
+    if (instantNavigation) {
+      const document = event.currentTarget.ownerDocument;
+      const getTarget = () => document.getElementById(href.slice(1)) || document.getElementById(canvasHref.slice(1));
+      const target = getTarget();
+      if (target) {
+        event.preventDefault();
+        const targetHref = `#${target.id}`;
+        if (window.location.hash !== targetHref) window.history.pushState(null, "", targetHref);
+        setHash(target.id);
+        window.requestAnimationFrame(() => {
+          if (window.location.hash === targetHref) {
+            scrollElementIntoViewInstantly(
+              () => window.location.hash === targetHref ? getTarget() : null,
+              { block: "start" },
+            );
+          }
+        });
+        return;
+      }
+    }
+
+    // The presentation also handles same-hash links after stepping with Next/Previous.
+    if (window.location.hash === href) window.dispatchEvent(new HashChangeEvent("hashchange"));
+  }
 
   return (
     <>
@@ -68,16 +123,24 @@ export function TableOfContents({
         ) : null}
       </div>
       <ol className="list-decimal flex flex-col gap-2 font-mono">
-        {items.map((item, idx) => {
+        {entries.map((item, idx) => {
           const labelSource = labelSources[idx];
           const label = labelSource?.label || item.label;
           if (!label) return null;
           const itemId = item.canvasId || item.id;
-          const index = canvasIndexes && itemId ? canvasIndexes.get(itemId) : idx;
+          const index = item.canvasIndex ?? (canvasIndexes && itemId ? canvasIndexes.get(itemId) : idx);
           const disabled = index === undefined || Boolean(enabledCanvasId && itemId !== enabledCanvasId);
-          const href = !disabled && index !== undefined ? getCanvasNavigationHref(index) : undefined;
+          const canvasHref = index === undefined ? undefined : getCanvasNavigationHref(index);
+          const href = disabled ? undefined : item.targetId ? `#${item.targetId}` : canvasHref;
+          const active = !disabled && (rangeItems?.length ? activeRange?.targetId === item.targetId : hashAsNumber === index);
+          const itemNumber = rangeItems?.length && !item.depth ? ++topLevelIndex : undefined;
           return (
-            <li key={`toc_entry_${idx}`} className={twMerge("marker:text-current", disabled && "opacity-35")}>
+            <li
+              key={item.targetId || `toc_entry_${idx}`}
+              value={itemNumber}
+              className={twMerge("marker:text-current", item.depth && "list-none", disabled && "opacity-35")}
+              style={item.depth ? { marginInlineStart: `${item.depth * 1.25}rem` } : undefined}
+            >
               <PreviewFieldText
                 linked
                 field={previewField(labelSource?.label ? labelSource : null, "/label", { canvasId: item.canvasId })}
@@ -85,37 +148,12 @@ export function TableOfContents({
                 className={twMerge(
                   "text-md",
                   disabled ? "cursor-not-allowed" : "hover:underline",
-                  hashAsNumber === index && !disabled ? "underline" : "",
+                  active && "underline",
                 )}
                 href={href}
-                onClick={(event: MouseEvent<HTMLElement>) => {
-                  if (
-                    !href ||
-                    event.defaultPrevented ||
-                    event.button !== 0 ||
-                    event.altKey ||
-                    event.ctrlKey ||
-                    event.metaKey ||
-                    event.shiftKey
-                  ) return;
-
-                  const sameHash = window.location.hash === href;
-                  if (instantNavigation) {
-                    const section = event.currentTarget.ownerDocument.getElementById(href.slice(1));
-                    if (section) {
-                      event.preventDefault();
-                      // Keep native fragment history, then cancel any smooth scroll with a direct jump.
-                      if (!sameHash) window.location.hash = href;
-                      section.scrollIntoView({ behavior: "instant", block: "start" });
-                    }
-                  }
-
-                  // Clicking the current URL hash again still needs to navigate after using Next/Previous.
-                  if (sameHash) {
-                    window.dispatchEvent(new HashChangeEvent("hashchange"));
-                  }
-                }}
+                onClick={href && canvasHref ? (event: MouseEvent<HTMLElement>) => navigate(event, href, canvasHref) : undefined}
                 aria-disabled={disabled || undefined}
+                aria-current={active ? "location" : undefined}
               >
                 {label}
               </PreviewFieldText>

@@ -1,3 +1,4 @@
+import { ObjectLinks } from "@/components/shared/ObjectLinks";
 import { PreviewFieldText, previewField, usePreviewMarks } from "@/components/PreviewFields";
 import { createExhibitionStore } from "@/helpers/exhibition-store";
 import type { ExhibitionStep } from "@/helpers/exhibition-store";
@@ -394,7 +395,7 @@ function ManualTourStep({ step }: { step: ExhibitionStep }) {
             return null;
           })
         : null}
-      {step.objectLink ? (step.objectLink as any).component : null}
+      <ObjectLinks step={step} />
     </article>
   );
 }

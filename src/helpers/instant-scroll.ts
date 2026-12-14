@@ -1,15 +1,41 @@
-export function scrollElementIntoViewInstantly(element: HTMLElement, options: ScrollIntoViewOptions = {}) {
-  const root = document.documentElement;
-  const body = document.body;
-  const previousRootScrollBehavior = root.style.scrollBehavior;
-  const previousBodyScrollBehavior = body.style.scrollBehavior;
+let cancelPendingScroll: (() => void) | undefined;
 
-  root.style.scrollBehavior = "auto";
-  body.style.scrollBehavior = "auto";
-  element.scrollIntoView({ ...options, behavior: "auto" });
+export function scrollElementIntoViewInstantly(
+  target: HTMLElement | (() => HTMLElement | null),
+  options: ScrollIntoViewOptions = {},
+  { frameCount = 8, settleDelayMs = 250 }: { frameCount?: number; settleDelayMs?: number } = {},
+) {
+  cancelPendingScroll?.();
 
-  window.requestAnimationFrame(() => {
-    root.style.scrollBehavior = previousRootScrollBehavior;
-    body.style.scrollBehavior = previousBodyScrollBehavior;
-  });
+  let frame = 0;
+  let settleTimer = 0;
+  cancelPendingScroll = () => {
+    window.cancelAnimationFrame(frame);
+    window.clearTimeout(settleTimer);
+  };
+
+  const scroll = () => {
+    const element = typeof target === "function" ? target() : target;
+    if (element?.isConnected) {
+      element.scrollIntoView({ ...options, behavior: "instant" });
+    }
+  };
+
+  // Dialog focus restoration and scroll lock release can move the page after the initial jump.
+  const retry = (framesLeft: number) => {
+    if (framesLeft > 0) {
+      frame = window.requestAnimationFrame(() => {
+        scroll();
+        retry(framesLeft - 1);
+      });
+    } else {
+      settleTimer = window.setTimeout(() => {
+        cancelPendingScroll = undefined;
+        scroll();
+      }, settleDelayMs);
+    }
+  };
+
+  scroll();
+  retry(frameCount);
 }

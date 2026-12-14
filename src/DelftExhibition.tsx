@@ -148,6 +148,7 @@ export function DelftExhibitionInner(props: DelftExhibitionProps) {
     showProgressTableOfContents = false,
     showNavigationControls = true,
   } = resolvedOptions;
+  const viewTransition = props.options?.viewTransition ?? false;
   const showRangeTitles = Boolean(props.options?.showRangeTitles && !props.options?.hideRangeTitles && !props.canvasId);
   const initialHashScrollKey = useRef<string | null>(null);
   const rangeHelper = useMemo(() => createRangeHelper(vault), [vault]);
@@ -158,6 +159,7 @@ export function DelftExhibitionInner(props: DelftExhibitionProps) {
     () => (showRangeTitles ? createTableOfContentsItems(tree, canvases) : []),
     [showRangeTitles, tree, canvases]
   );
+  const rangeItems = tableOfContentsItems.some((item) => item.type === "Range") ? tableOfContentsItems : undefined;
   const rangeTitlesByCanvasIndex = useMemo(
     () => (showRangeTitles ? groupRangeItemsByCanvasIndex(tableOfContentsItems) : new Map()),
     [showRangeTitles, tableOfContentsItems]
@@ -238,6 +240,7 @@ export function DelftExhibitionInner(props: DelftExhibitionProps) {
           <ScrollProgressBar
             containerRef={containerRef}
             enabledCanvasId={props.canvasId}
+            rangeItems={rangeItems}
             showProgress={showProgressBar}
             showTableOfContents={showProgressTableOfContentsInHeader}
             showManifestDetails={false}
@@ -256,20 +259,23 @@ export function DelftExhibitionInner(props: DelftExhibitionProps) {
           >
             <div className="fixed modal-top left-0 right-0 bg-black/30" aria-hidden="true" />
             <div className="mobile-height fixed modal-top left-0 bottom-0 right-0 flex w-screen items-center lg:p-4">
-              <button
-                type="button"
-                aria-label="Close slideshow"
-                className="absolute top-3 right-3 lg:right-8 lg:top-8 z-30 flex h-8 w-8 items-center justify-center rounded bg-CloseBackground text-CloseText hover:bg-CloseBackgroundHover"
-                {...closeButtonProps}
-              >
-                <CloseIcon fill="currentColor" />
-              </button>
-              <Dialog.Panel className="relative flex h-full w-full justify-center overflow-y-auto overflow-x-hidden rounded bg-white">
-                {enabled ? (
-                  <Suspense>
-                    <Presentation {...props} options={{ autoPlay: true, ignoreCanvasBackgrounds, metadataPopup }} />
-                  </Suspense>
-                ) : null}
+              {/* A touch on the close button must count as an interaction inside the panel. */}
+              <Dialog.Panel className="h-full w-full">
+                <button
+                  type="button"
+                  aria-label="Close slideshow"
+                  className="absolute top-3 right-3 lg:right-8 lg:top-8 z-30 flex h-8 w-8 items-center justify-center rounded bg-CloseBackground text-CloseText hover:bg-CloseBackgroundHover"
+                  {...closeButtonProps}
+                >
+                  <CloseIcon fill="currentColor" />
+                </button>
+                <div className="relative flex h-full w-full justify-center overflow-y-auto overflow-x-hidden rounded bg-white">
+                  {enabled ? (
+                    <Suspense>
+                      <Presentation {...props} options={{ autoPlay: true, ignoreCanvasBackgrounds, metadataPopup }} />
+                    </Suspense>
+                  ) : null}
+                </div>
               </Dialog.Panel>
             </div>
           </Dialog>
@@ -290,6 +296,7 @@ export function DelftExhibitionInner(props: DelftExhibitionProps) {
           <TableOfContentsBar
             fixed
             instantNavigation
+            rangeItems={rangeItems}
             content={{
               tableOfContents: props.content?.tableOfContents || "Table of Contents",
             }}
@@ -337,32 +344,35 @@ export function DelftExhibitionInner(props: DelftExhibitionProps) {
 
                   if (hasPageScroll(canvas.behavior)) {
                     return (
-                      <ScrollThemeProvider
-                        key={canvas.id}
-                        options={{ ...resolvedTheme.scroll.options, ignoreCanvasBackgrounds, metadataPopup }}
-                      >
-                        {canvas.annotations.length ? (
-                          <div className={viewportBreakoutClass}>
-                            <ScrollTourBlock
+                      <>
+                        {renderRangeTitles(index)}
+                        <ScrollThemeProvider
+                          key={canvas.id}
+                          options={{ ...resolvedTheme.scroll.options, ignoreCanvasBackgrounds, metadataPopup }}
+                        >
+                          {canvas.annotations.length ? (
+                            <div className={viewportBreakoutClass}>
+                              <ScrollTourBlock
+                                id={getCanvasNavigationId(index)}
+                                canvas={canvas}
+                                index={index + 1}
+                                scrollEnabled={!enabled}
+                                objectLinks={foundLinks}
+                                cutCorners={cutCorners}
+                              />
+                            </div>
+                          ) : (
+                            <ScrollImageBlock
                               id={getCanvasNavigationId(index)}
                               canvas={canvas}
                               index={index + 1}
                               scrollEnabled={!enabled}
                               objectLinks={foundLinks}
-                              cutCorners={cutCorners}
+                              className={viewportBreakoutClass}
                             />
-                          </div>
-                        ) : (
-                          <ScrollImageBlock
-                            id={getCanvasNavigationId(index)}
-                            canvas={canvas}
-                            index={index + 1}
-                            scrollEnabled={!enabled}
-                            objectLinks={foundLinks}
-                            className={viewportBreakoutClass}
-                          />
-                        )}
-                      </ScrollThemeProvider>
+                          )}
+                        </ScrollThemeProvider>
+                      </>
                     );
                   }
 
@@ -380,6 +390,7 @@ export function DelftExhibitionInner(props: DelftExhibitionProps) {
                         transitionScale={transitionScale}
                         imageInfoIcon={imageInfoIcon}
                         metadataPopup={metadataPopup}
+                        viewTransition={viewTransition}
                         ignoreCanvasBackgrounds={ignoreCanvasBackgrounds}
                       />
                     </>

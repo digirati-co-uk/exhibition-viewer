@@ -10,6 +10,7 @@ import { useHashValue } from "../../helpers/use-hash-value";
 import { ContentsIcon } from "../icons/ContentsIcon";
 import { TableOfContents } from "./TableOfContents";
 import { parseCanvasNavigationIndex } from "../../helpers/canvas-navigation";
+import { findCurrentTableOfContentsItem, type TableOfContentsItem } from "../../helpers/range-navigation";
 
 export function TableOfContentsBar({
   initialOpen = false,
@@ -21,6 +22,7 @@ export function TableOfContentsBar({
   children,
   enabledCanvasId,
   excludedCanvasId,
+  rangeItems,
   showManifestDetails = true,
   instantNavigation = false,
 }: {
@@ -33,6 +35,7 @@ export function TableOfContentsBar({
   children?: React.ReactNode;
   enabledCanvasId?: string;
   excludedCanvasId?: string;
+  rangeItems?: TableOfContentsItem[];
   showManifestDetails?: boolean;
   instantNavigation?: boolean;
 }) {
@@ -69,7 +72,8 @@ export function TableOfContentsBar({
   // Single-canvas previews use a local slide index, not the manifest index.
   const currentItem = enabledCanvasId
     ? canvases?.find((canvas) => canvas.id === enabledCanvasId)
-    : hashAsNumber === null ? null : canvases?.[hashAsNumber];
+    : (rangeItems?.length ? findCurrentTableOfContentsItem(rangeItems, hash) : null) ??
+      (hashAsNumber === null ? null : canvases?.[hashAsNumber]);
 
   const [isTocOpen, setTocOpen] = useState(initialOpen);
   const dialogId = useId();
@@ -77,7 +81,7 @@ export function TableOfContentsBar({
 
   const close = () => {
     setTocOpen(false);
-    window.requestAnimationFrame(() => triggerRef.current?.focus());
+    window.requestAnimationFrame(() => triggerRef.current?.focus({ preventScroll: true }));
   };
 
   const toggleProps = usePress({
@@ -158,6 +162,7 @@ export function TableOfContentsBar({
             treeLabel={tree?.label}
             treeLabelField={previewField(range, "/label")}
             items={items}
+            rangeItems={rangeItems}
             canvasIndexes={canvasIndexes}
             enabledCanvasId={enabledCanvasId}
             showManifestDetails={showManifestDetails}

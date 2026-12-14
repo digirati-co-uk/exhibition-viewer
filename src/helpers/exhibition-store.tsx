@@ -5,7 +5,7 @@ import { createContext, useContext } from "react";
 import invariant from "tiny-invariant";
 import { useStore } from "zustand";
 import { type StoreApi, createStore } from "zustand/vanilla";
-import type { ObjectLink } from "./object-links";
+import { normalizeImageServiceId, type ObjectLink } from "./object-links";
 
 export interface ExhibitionStep {
   canvasId: string;
@@ -21,7 +21,10 @@ export interface ExhibitionStep {
   // Content.
   label: null | InternationalString;
   summary: null | InternationalString;
+  /** The first matching destination, retained for consumers that render one link. */
   objectLink: null | ObjectLink;
+  /** All matching destinations when there are multiple links for the image on this canvas. */
+  objectLinks?: ObjectLink[];
 
   // Links
   previousCanvasId: null | string;
@@ -112,6 +115,7 @@ function getCanvasTourSteps({
 }): ExhibitionStep[] {
   const steps: ExhibitionStep[] = [];
   const annotations = vault.get(canvas.annotations).flatMap((page) => page.items || []);
+  const canvasObjectLinks = objectLinks.filter((link) => link.canvasId === canvas.id);
 
   if (collapseNonLinearTourCanvases && canvas.behavior?.includes("non-linear-tour")) {
     return [
@@ -198,32 +202,18 @@ function getCanvasTourSteps({
       region = expandTarget(target.target as any);
     }
 
-    const objectLink = imageService
-      ? objectLinks.find((link) => {
-          if (link.service === imageService) {
-            return true;
-          }
-          // DLCS "canonical" hack.
-          if (imageService.replace("/iiif-img/v3/", "/iiif-img/") === link.service) {
-            return true;
-          }
-          if (imageService.replace("/iiif-img/v2/", "/iiif-img/") === link.service) {
-            return true;
-          }
-          if (imageService.replace("/thumbs/", "/iiif-img/") === link.service) {
-            return true;
-          }
-
-          return false;
-        }) || null
-      : null;
+    const serviceId = imageService ? normalizeImageServiceId(imageService) : null;
+    const relatedLinks = serviceId
+      ? canvasObjectLinks.filter((link) => normalizeImageServiceId(link.service) === serviceId)
+      : [];
 
     steps.push({
       label: target.label || null,
       summary: target.summary || null,
       region,
       body: [],
-      objectLink,
+      objectLink: relatedLinks[0] || null,
+      objectLinks: relatedLinks.length > 1 ? relatedLinks : undefined,
       canvasId: canvas.id,
       annotationId: target.id,
       behaviorAnnotationId: annotation.id,

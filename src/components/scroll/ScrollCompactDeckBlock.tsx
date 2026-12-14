@@ -1,3 +1,4 @@
+import { ObjectLinks } from "@/components/shared/ObjectLinks";
 import { PreviewFieldText, previewField, usePreviewMarks } from "@/components/PreviewFields";
 import type { Runtime } from "@atlas-viewer/atlas";
 import type { CanvasNormalized } from "@iiif/presentation-3-normalized";
@@ -108,7 +109,7 @@ export function ScrollCompactDeckBlock({ canvas, id, index, objectLinks }: Scrol
           </div>
         )}
       </div>
-      {selectedStep?.objectLink?.component ? <div className="mt-4">{selectedStep.objectLink.component}</div> : null}
+      <ObjectLinks step={selectedStep} className="mt-4" />
     </ScrollPanelSection>
   );
 }
