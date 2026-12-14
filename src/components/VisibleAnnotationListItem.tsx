@@ -1,3 +1,4 @@
+import { ObjectLinks } from "@/components/shared/ObjectLinks";
 import { PreviewFieldText, previewField, usePreviewMarks } from "@/components/PreviewFields";
 import type { Canvas } from "@iiif/presentation-3";
 import type { CanvasNormalized } from "@iiif/presentation-3-normalized";
@@ -21,7 +22,7 @@ export function VisibleAnnotationsListingItem({
   hoverProps: any;
   goToStep?: (step: number) => void;
 }) {
-  const { label, summary, isActive, showBody, showSummary, toShow, labelField, summaryField, bodyContext } = useStepDetails(canvas, step);
+  const { label, summary, showBody, showSummary, toShow, labelField, summaryField, bodyContext } = useStepDetails(canvas, step);
 
   const itemRef = useRef<HTMLDivElement>(null);
   const marks = usePreviewMarks();
@@ -46,11 +47,11 @@ export function VisibleAnnotationsListingItem({
         { label: "Add title", field: labelField, value: label },
         ...(toShow?.length ? [] : [{ label: "Add summary", field: summaryField, value: summary }]),
       ])}
-      className="annotation-list-item cursor-pointer"
+      className="annotation-list-item cursor-pointer data-[hovered=true]:underline"
       onClick={() => goToStep?.(index)}
       role={goToStep ? "button" : undefined}
       tabIndex={goToStep ? 0 : undefined}
-      aria-current={isActive ? "step" : undefined}
+      aria-current={index === stepIndex ? "step" : undefined}
       onKeyDown={goToStep ? (event) => {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
@@ -86,7 +87,7 @@ export function VisibleAnnotationsListingItem({
             return null;
           })
         : null}
-      {step.objectLink ? (step.objectLink as any).component : null}
+      <ObjectLinks step={step} />
     </div>
   );
 }

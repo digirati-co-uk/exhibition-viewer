@@ -21,7 +21,11 @@ export const Route = createFileRoute("/preview/delft/full-page")({
       "manifestEditorPreviewOrigin",
     ) as string | undefined,
     manifest: (search.manifest as string) || DEFAULT_MANIFEST,
-    themePreset: normalizeThemePreset(search.theme || search.preset || "delft"),
+    themePreset: normalizeThemePreset(search.theme || search.preset || search.themePreset || "delft"),
+    showRangeTitles: optionalBoolean(searchParam(search, "show-range-titles", "showRangeTitles")),
+    showNavigationControls: optionalBoolean(searchParam(search, "show-navigation-controls", "showNavigationControls")),
+    metadataPopup: optionalBoolean(searchParam(search, "metadata-popup", "metadataPopup")),
+    showProgressTableOfContents: optionalBoolean(searchParam(search, "show-progress-table-of-contents", "showProgressTableOfContents")),
     canvas: search.canvas as string | undefined,
     cutCorners: optionalBoolean(searchParam(search, "cut-corners", "cutCorners")),
     fullTitleBar: optionalBoolean(
@@ -65,15 +69,24 @@ function RouteComponent() {
   const search = Route.useSearch();
   const manifest = Route.useLoaderData() as DelftExhibitionProps['manifest'];
 
+  const delft = search.themePreset === "delft";
+  const options = {
+    showRangeTitles: search.showRangeTitles ?? (delft ? true : undefined),
+    showNavigationControls: search.showNavigationControls ?? (delft ? false : undefined),
+    metadataPopup: search.metadataPopup ?? (delft ? false : undefined),
+    showProgressTableOfContents: search.showProgressTableOfContents ?? (delft ? false : undefined),
+  };
+
   if (search.manifestEditorPreview) {
     return (
       <ManifestEditorExhibitionPreview
         origin={search.manifestEditorPreviewOrigin}
         cutCorners={search.cutCorners}
-        fullTitleBar={true}
-        showProgressBar={search.showProgressBar}
+        fullTitleBar={search.fullTitleBar ?? true}
+        viewerOptions={options}
+        showProgressBar={search.showProgressBar ?? (delft ? false : undefined)}
         tableOfContentsPlacement={search.tableOfContentsPlacement}
-        ignoreCanvasBackgrounds={search.ignoreCanvasBackgrounds}
+        ignoreCanvasBackgrounds={search.ignoreCanvasBackgrounds ?? (delft ? true : undefined)}
         disablePresentation={search.disablePresentation}
         themePreset={search.themePreset}
         ExhibitionComponent={DelftExhibition}
@@ -95,11 +108,11 @@ function RouteComponent() {
             viewObjectLinks={[]}
             options={{
               cutCorners: search.cutCorners,
-              // fullTitleBar: search.fullTitleBar,
-              fullTitleBar: true,
-              showProgressBar: search.showProgressBar,
+              ...options,
+              fullTitleBar: search.fullTitleBar ?? true,
+              showProgressBar: search.showProgressBar ?? (delft ? false : undefined),
               tableOfContentsPlacement: search.tableOfContentsPlacement,
-              ignoreCanvasBackgrounds: search.ignoreCanvasBackgrounds,
+              ignoreCanvasBackgrounds: search.ignoreCanvasBackgrounds ?? (delft ? true : undefined),
               disablePresentation: search.disablePresentation,
             }}
             theme={{ preset: search.themePreset }}

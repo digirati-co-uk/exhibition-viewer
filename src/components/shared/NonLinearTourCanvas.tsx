@@ -1,3 +1,4 @@
+import { ObjectLinks } from "@/components/shared/ObjectLinks";
 import { useAtlasEditing } from "@/components/shared/AtlasEditTargets";
 import { PreviewFieldText, previewField, usePreviewMarks } from "@/components/PreviewFields";
 import { createExhibitionStore } from "@/helpers/exhibition-store";
@@ -379,7 +380,7 @@ function NonLinearTourPanel({
             return null;
           })
         : null}
-      {step.objectLink ? (step.objectLink as any).component : null}
+      <ObjectLinks step={step} />
     </aside>
   );
 }

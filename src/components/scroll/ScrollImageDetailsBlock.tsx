@@ -1,3 +1,4 @@
+import { ObjectLinks } from "@/components/shared/ObjectLinks";
 import { PreviewFieldText, previewField, usePreviewMarks } from "@/components/PreviewFields";
 import { NextIcon } from "@/components/icons/NextIcon";
 import { PreviousIcon } from "@/components/icons/PreviousIcon";
@@ -190,7 +191,7 @@ export function ScrollImageDetailsBlock({ canvas, id, index, objectLinks }: Scro
             return null;
           })
         : null}
-      {selectedStep?.objectLink ? (selectedStep.objectLink as any).component : null}
+      <ObjectLinks step={selectedStep} />
 
       <div className="sticky bottom-0 mt-auto grid min-w-0 grid-cols-2 gap-3 bg-InfoBlock pt-8 pb-1">
         <button

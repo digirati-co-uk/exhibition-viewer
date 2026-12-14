@@ -1,17 +1,21 @@
 import { type SupportedTarget, type Vault, expandTarget, getValue } from "@iiif/helpers";
-import type { Annotation, Canvas, ContentResource, InternationalString, Manifest } from "@iiif/presentation-3";
-import type { CanvasNormalized, ManifestNormalized } from "@iiif/presentation-3-normalized";
+import type { Annotation, Canvas, InternationalString, Manifest } from "@iiif/presentation-3";
+import type { AnnotationNormalized, CanvasNormalized, ManifestNormalized } from "@iiif/presentation-3-normalized";
 import { createContext, useContext } from "react";
 import invariant from "tiny-invariant";
 import { useStore } from "zustand";
 import { type StoreApi, createStore } from "zustand/vanilla";
-import type { ObjectLink } from "./object-links";
+import { normalizeImageServiceId, type ObjectLink } from "./object-links";
+
+function getStepBodies(vault: Vault, annotation: AnnotationNormalized) {
+  return vault.get(annotation.body) || [];
+}
 
 export interface ExhibitionStep {
   canvasId: string;
   canvasIndex: number;
   region: null | SupportedTarget;
-  body: ContentResource[];
+  body: ReturnType<typeof getStepBodies>;
   highlight: null | SupportedTarget;
   annotationId: null | string;
   behaviorAnnotationId?: null | string;
@@ -21,7 +25,10 @@ export interface ExhibitionStep {
   // Content.
   label: null | InternationalString;
   summary: null | InternationalString;
+  /** The first matching destination, retained for consumers that render one link. */
   objectLink: null | ObjectLink;
+  /** All matching destinations when there are multiple links for the image on this canvas. */
+  objectLinks?: ObjectLink[];
 
   // Links
   previousCanvasId: null | string;
@@ -54,6 +61,8 @@ export type ExhibitionStoreOptions = {
   objectLinks?: Array<ObjectLink>;
   timePerSlide?: number;
   startCanvasIndex?: number;
+  /** Overrides the starting step. Use -1 to start with no step selected. */
+  initialStep?: number;
   firstStep?: boolean;
   collapseNonLinearTourCanvases?: boolean;
 };
@@ -112,6 +121,7 @@ function getCanvasTourSteps({
 }): ExhibitionStep[] {
   const steps: ExhibitionStep[] = [];
   const annotations = vault.get(canvas.annotations).flatMap((page) => page.items || []);
+  const canvasObjectLinks = objectLinks.filter((link) => link.canvasId === canvas.id);
 
   if (collapseNonLinearTourCanvases && canvas.behavior?.includes("non-linear-tour")) {
     return [
@@ -143,7 +153,7 @@ function getCanvasTourSteps({
           label: annotation.label || null,
           summary: annotation.summary || null,
           region,
-          body: vault.get(annotation.body) || [],
+          body: getStepBodies(vault, annotation),
           objectLink: null,
           canvasId: canvas.id,
           annotationId: annotation.id,
@@ -158,8 +168,6 @@ function getCanvasTourSteps({
       continue;
     }
 
-    let region = null;
-
     if (target.type === "Canvas") {
       const target = expandTarget(annotation.target as any);
       if ((getValue(annotation.label) && getValue(annotation.summary)) || target.selector?.spatial) {
@@ -167,7 +175,7 @@ function getCanvasTourSteps({
           label: annotation.label || null,
           summary: annotation.summary || null,
           region: expandTarget(annotation.target as any),
-          body: vault.get(annotation.body) || [],
+          body: getStepBodies(vault, annotation),
           objectLink: null,
           canvasId: canvas.id,
           annotationId: annotation.id,
@@ -184,46 +192,27 @@ function getCanvasTourSteps({
 
     let imageService: null | string = null;
     if (target.body) {
-      const body = vault.get(target.body);
-      if (body[0]?.service?.[0]) {
-        imageService = body[0].service[0].id || body[0].service[0]["@id"];
+      const [body] = vault.get(target.body);
+      const service = body && "service" in body ? body.service?.[0] : undefined;
+      if (service) {
+        const id = "id" in service ? service.id : "@id" in service ? service["@id"] : null;
+        if (typeof id === "string") imageService = id;
       }
     }
 
-    if (target.type === "Canvas") {
-      region = expandTarget(annotation.target as any);
-    }
-
-    if (target.type === "Annotation") {
-      region = expandTarget(target.target as any);
-    }
-
-    const objectLink = imageService
-      ? objectLinks.find((link) => {
-          if (link.service === imageService) {
-            return true;
-          }
-          // DLCS "canonical" hack.
-          if (imageService.replace("/iiif-img/v3/", "/iiif-img/") === link.service) {
-            return true;
-          }
-          if (imageService.replace("/iiif-img/v2/", "/iiif-img/") === link.service) {
-            return true;
-          }
-          if (imageService.replace("/thumbs/", "/iiif-img/") === link.service) {
-            return true;
-          }
-
-          return false;
-        }) || null
-      : null;
+    const region = expandTarget(target.target as any);
+    const serviceId = imageService ? normalizeImageServiceId(imageService) : null;
+    const relatedLinks = serviceId
+      ? canvasObjectLinks.filter((link) => normalizeImageServiceId(link.service) === serviceId)
+      : [];
 
     steps.push({
       label: target.label || null,
       summary: target.summary || null,
       region,
       body: [],
-      objectLink,
+      objectLink: relatedLinks[0] || null,
+      objectLinks: relatedLinks.length > 1 ? relatedLinks : undefined,
       canvasId: canvas.id,
       annotationId: target.id,
       behaviorAnnotationId: annotation.id,
@@ -266,6 +255,7 @@ export function createExhibitionStore(options: ExhibitionStoreOptions) {
     objectLinks = [],
     timePerSlide = 5000,
     startCanvasIndex = 0,
+    initialStep,
     firstStep = false,
     collapseNonLinearTourCanvases = false,
   } = options;
@@ -337,7 +327,7 @@ export function createExhibitionStore(options: ExhibitionStoreOptions) {
     };
 
     return {
-      currentStep: startIndex || 0,
+      currentStep: initialStep ?? (startIndex || 0),
       stepVisit: 0,
       steps: allSteps,
 
@@ -384,7 +374,8 @@ export function createExhibitionStore(options: ExhibitionStoreOptions) {
       },
 
       goToStep(step: number) {
-        if (step >= 0 && step < get().steps.length) {
+        // -1 clears the selection (nothing highlighted).
+        if (step >= -1 && step < get().steps.length) {
           set({ currentStep: step, stepVisit: get().stepVisit + 1 });
           if (get().isPlaying) nextTimer();
         }

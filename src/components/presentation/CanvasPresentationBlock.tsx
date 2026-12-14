@@ -90,6 +90,7 @@ export function CanvasPresentationBlock(props: CanvasPresentationBlockProps) {
         renderPreset={config}
         resizeHash={props.fullWidth ? 1 : 2}
         homeOnResize
+        loadWhenVisible
         homeCover={props.cover}
         background={viewerBackground}
         onCreated={(preset) => {

@@ -2,6 +2,7 @@ import { previewField, usePreviewMarks } from "@/components/PreviewFields";
 import { CollapseUpIcon } from "@/components/icons/CollapseUpIcon";
 import { ExpandDownIcon } from "@/components/icons/ExpandDownIcon";
 import { TableOfContents } from "@/components/shared/TableOfContents";
+import type { TableOfContentsItem } from "@/helpers/range-navigation";
 import { useScrollContent } from "@/helpers/scroll-content";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { DismissButton, FocusScope, mergeProps, useDialog, useOverlay } from "react-aria";
@@ -11,6 +12,7 @@ export interface ScrollProgressBarProps {
   containerRef: RefObject<HTMLElement | null>;
   enabledCanvasId?: string;
   excludedCanvasId?: string;
+  rangeItems?: TableOfContentsItem[];
   showProgress?: boolean;
   showTableOfContents?: boolean;
   showManifestDetails?: boolean;
@@ -26,6 +28,7 @@ export function ScrollProgressBar({
   containerRef,
   enabledCanvasId,
   excludedCanvasId,
+  rangeItems,
   showProgress = true,
   showTableOfContents = false,
   showManifestDetails = true,
@@ -50,7 +53,7 @@ export function ScrollProgressBar({
     labelSource: { id: item.id, type: "Canvas" as const },
   })), [canvasRefs, excludedCanvasId, vault]);
   const hasLabeledCanvas = useVaultSelector((_, currentVault) => items.some((item) => !!currentVault.get(item.labelSource)?.label), [items]);
-  const hasTableOfContents = showTableOfContents && hasLabeledCanvas;
+  const hasTableOfContents = showTableOfContents && (Boolean(rangeItems?.length) || hasLabeledCanvas);
   const showProgressBar = !hideUntilScrolled || progress > 0;
   const close = () => setIsOpen(false);
   const { overlayProps } = useOverlay(
@@ -202,6 +205,7 @@ export function ScrollProgressBar({
                     <TableOfContents
                       instantNavigation
                       items={items}
+                      rangeItems={rangeItems}
                       canvasIndexes={canvasIndexes}
                       treeLabel={manifest?.summary || manifest?.label}
                       treeLabelField={previewField(manifest, manifest?.summary ? "/summary" : "/label")}

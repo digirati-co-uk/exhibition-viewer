@@ -7,12 +7,13 @@ import { ScrollProgressBar } from "@/components/scroll/ScrollProgressBar";
 import { ScrollTourBlock } from "@/components/scroll/ScrollTourBlock";
 import type { Manifest } from "@iiif/presentation-3";
 import type { CanvasNormalized } from "@iiif/presentation-3-normalized";
-import { type ReactNode, Suspense, lazy, useRef, useState } from "react";
-import { LanguageProvider, ManifestContext, VaultProvider, useExistingVault, useManifest } from "react-iiif-vault";
+import { type ReactNode, Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { LanguageProvider, ManifestContext, VaultProvider, useExistingVault, useManifest, useVaultSelector } from "react-iiif-vault";
 import { TitlePanel } from "./components/exhibition/TitleBlock";
+import { RangeTitleBlock } from "./components/exhibition/RangeTitleBlock";
 import "./styles/lib.css";
 import { CloseIcon } from "@/components/icons/CloseIcon";
-import type { Vault } from "@iiif/helpers";
+import { createRangeHelper, type Vault } from "@iiif/helpers";
 import { usePress } from "react-aria";
 import { twMerge } from "tailwind-merge";
 import { useMediaQuery } from "usehooks-ts";
@@ -24,6 +25,8 @@ import { TableOfContentsBar } from "./components/shared/TableOfContentsBar";
 import { TableOfContentsHeader } from "./components/shared/TableOfContentsHeader";
 import { MapCanvasStrategy } from "./helpers/MapCanvasStrategy";
 import { getCanvasNavigationId } from "./helpers/canvas-navigation";
+import { scrollElementIntoViewInstantly } from "./helpers/instant-scroll";
+import { createTableOfContentsItems, groupRangeItemsByCanvasIndex } from "./helpers/range-navigation";
 import type { AudioThemeOptions } from "./helpers/audio";
 import { hasPageScroll } from "./helpers/exhibition";
 import {
@@ -68,10 +71,14 @@ export type DelftExhibitionProps = {
     metadataPopup?: boolean;
     coverImages?: boolean;
     ignoreCanvasBackgrounds?: boolean;
+    showRangeTitles?: boolean;
+    hideRangeTitles?: boolean;
+    viewTransition?: boolean;
   };
   content?: {
     exhibition: string;
     tableOfContents: string;
+    readMore?: string;
   };
   theme?: DeepPartial<ExhibitionThemeConfig>;
   /** Audio slide defaults, merged over `theme.audio` (canvas behaviors still win per slide). */
@@ -141,6 +148,67 @@ export function DelftExhibitionInner(props: DelftExhibitionProps) {
     showProgressTableOfContents = false,
     showNavigationControls = true,
   } = resolvedOptions;
+  const viewTransition = props.options?.viewTransition ?? false;
+  const showRangeTitles = Boolean(props.options?.showRangeTitles && !props.options?.hideRangeTitles && !props.canvasId);
+  const initialHashScrollKey = useRef<string | null>(null);
+  const rangeHelper = useMemo(() => createRangeHelper(vault), [vault]);
+  const range = useVaultSelector((_s, v) => v.get((manifest?.structures || [])[0]));
+  const canvases = useVaultSelector((_s, v) => v.get(manifest?.items || []));
+  const tree = useMemo(() => (showRangeTitles ? rangeHelper.rangeToTableOfContentsTree(range) : null), [showRangeTitles, range, rangeHelper]);
+  const tableOfContentsItems = useMemo(
+    () => (showRangeTitles ? createTableOfContentsItems(tree, canvases) : []),
+    [showRangeTitles, tree, canvases]
+  );
+  const rangeItems = tableOfContentsItems.some((item) => item.type === "Range") ? tableOfContentsItems : undefined;
+  const rangeTitlesByCanvasIndex = useMemo(
+    () => (showRangeTitles ? groupRangeItemsByCanvasIndex(tableOfContentsItems) : new Map()),
+    [showRangeTitles, tableOfContentsItems]
+  );
+  const firstRangeTitleCanvasIndex = useMemo(
+    () =>
+      showRangeTitles
+        ? tableOfContentsItems.find(
+            (item) => item.type === "Range" && item.depth === 0 && item.canvasIndex !== undefined
+          )?.canvasIndex
+        : undefined,
+    [showRangeTitles, tableOfContentsItems]
+  );
+
+  useEffect(() => {
+    if (!showRangeTitles || typeof window === "undefined" || !window.location.hash) return;
+    const hash = window.location.hash.slice(1);
+    const targetId = (() => {
+      try {
+        return decodeURIComponent(hash);
+      } catch {
+        return hash;
+      }
+    })();
+    const scrollKey = `${manifest?.id || ""}:${targetId}`;
+    if (initialHashScrollKey.current === scrollKey) return;
+
+    const frame = window.requestAnimationFrame(() => {
+      const target = document.getElementById(targetId);
+      if (target) {
+        scrollElementIntoViewInstantly(target, { block: "start" });
+        initialHashScrollKey.current = scrollKey;
+      }
+    });
+
+    return () => window.cancelAnimationFrame(frame);
+  }, [showRangeTitles, manifest?.id, tableOfContentsItems.length]);
+
+  const renderRangeTitles = (index: number) => {
+    if (!showRangeTitles) return null;
+    const rangeTitles = rangeTitlesByCanvasIndex.get(index);
+    return rangeTitles?.length ? (
+      <RangeTitleBlock
+        items={rangeTitles}
+        isFirstRangeTitle={firstRangeTitleCanvasIndex === 0 && index === firstRangeTitleCanvasIndex}
+        scrollEnabled={!enabled}
+      />
+    ) : null;
+  };
 
   if (!manifest) return null;
 
@@ -172,6 +240,7 @@ export function DelftExhibitionInner(props: DelftExhibitionProps) {
           <ScrollProgressBar
             containerRef={containerRef}
             enabledCanvasId={props.canvasId}
+            rangeItems={rangeItems}
             showProgress={showProgressBar}
             showTableOfContents={showProgressTableOfContentsInHeader}
             showManifestDetails={false}
@@ -190,20 +259,23 @@ export function DelftExhibitionInner(props: DelftExhibitionProps) {
           >
             <div className="fixed modal-top left-0 right-0 bg-black/30" aria-hidden="true" />
             <div className="mobile-height fixed modal-top left-0 bottom-0 right-0 flex w-screen items-center lg:p-4">
-              <button
-                type="button"
-                aria-label="Close slideshow"
-                className="absolute top-3 right-3 lg:right-8 lg:top-8 z-30 flex h-8 w-8 items-center justify-center rounded bg-CloseBackground text-CloseText hover:bg-CloseBackgroundHover"
-                {...closeButtonProps}
-              >
-                <CloseIcon fill="currentColor" />
-              </button>
-              <Dialog.Panel className="relative flex h-full w-full justify-center overflow-y-auto overflow-x-hidden rounded bg-white">
-                {enabled ? (
-                  <Suspense>
-                    <Presentation {...props} options={{ autoPlay: true, ignoreCanvasBackgrounds }} />
-                  </Suspense>
-                ) : null}
+              {/* A touch on the close button must count as an interaction inside the panel. */}
+              <Dialog.Panel className="h-full w-full">
+                <button
+                  type="button"
+                  aria-label="Close slideshow"
+                  className="absolute top-3 right-3 lg:right-8 lg:top-8 z-30 flex h-8 w-8 items-center justify-center rounded bg-CloseBackground text-CloseText hover:bg-CloseBackgroundHover"
+                  {...closeButtonProps}
+                >
+                  <CloseIcon fill="currentColor" />
+                </button>
+                <div className="relative flex h-full w-full justify-center overflow-y-auto overflow-x-hidden rounded bg-white">
+                  {enabled ? (
+                    <Suspense>
+                      <Presentation {...props} options={{ autoPlay: true, ignoreCanvasBackgrounds, metadataPopup }} />
+                    </Suspense>
+                  ) : null}
+                </div>
               </Dialog.Panel>
             </div>
           </Dialog>
@@ -224,6 +296,7 @@ export function DelftExhibitionInner(props: DelftExhibitionProps) {
           <TableOfContentsBar
             fixed
             instantNavigation
+            rangeItems={rangeItems}
             content={{
               tableOfContents: props.content?.tableOfContents || "Table of Contents",
             }}
@@ -271,78 +344,92 @@ export function DelftExhibitionInner(props: DelftExhibitionProps) {
 
                   if (hasPageScroll(canvas.behavior)) {
                     return (
-                      <ScrollThemeProvider
-                        key={canvas.id}
-                        options={{ ...resolvedTheme.scroll.options, ignoreCanvasBackgrounds, metadataPopup }}
-                      >
-                        {canvas.annotations.length ? (
-                          <div className={viewportBreakoutClass}>
-                            <ScrollTourBlock
+                      <>
+                        {renderRangeTitles(index)}
+                        <ScrollThemeProvider
+                          key={canvas.id}
+                          options={{ ...resolvedTheme.scroll.options, ignoreCanvasBackgrounds, metadataPopup }}
+                        >
+                          {canvas.annotations.length ? (
+                            <div className={viewportBreakoutClass}>
+                              <ScrollTourBlock
+                                id={getCanvasNavigationId(index)}
+                                canvas={canvas}
+                                index={index + 1}
+                                scrollEnabled={!enabled}
+                                objectLinks={foundLinks}
+                                cutCorners={cutCorners}
+                              />
+                            </div>
+                          ) : (
+                            <ScrollImageBlock
                               id={getCanvasNavigationId(index)}
                               canvas={canvas}
                               index={index + 1}
                               scrollEnabled={!enabled}
                               objectLinks={foundLinks}
-                              cutCorners={cutCorners}
+                              className={viewportBreakoutClass}
                             />
-                          </div>
-                        ) : (
-                          <ScrollImageBlock
-                            id={getCanvasNavigationId(index)}
-                            canvas={canvas}
-                            index={index + 1}
-                            scrollEnabled={!enabled}
-                            objectLinks={foundLinks}
-                            className={viewportBreakoutClass}
-                          />
-                        )}
-                      </ScrollThemeProvider>
+                          )}
+                        </ScrollThemeProvider>
+                      </>
                     );
                   }
 
                   return (
-                    <ImageBlock
-                      key={index}
-                      scrollEnabled={!enabled}
-                      canvas={canvas}
-                      index={index}
-                      fullWidthGrid={fullWidthGrid}
-                      coverImages={coverImages}
-                      objectLinks={foundLinks}
-                      transitionScale={transitionScale}
-                      imageInfoIcon={imageInfoIcon}
-                      metadataPopup={metadataPopup}
-                      ignoreCanvasBackgrounds={ignoreCanvasBackgrounds}
-                    />
+                    <>
+                      {renderRangeTitles(index)}
+                      <ImageBlock
+                        key={index}
+                        scrollEnabled={!enabled}
+                        canvas={canvas}
+                        index={index}
+                        fullWidthGrid={fullWidthGrid}
+                        coverImages={coverImages}
+                        objectLinks={foundLinks}
+                        transitionScale={transitionScale}
+                        imageInfoIcon={imageInfoIcon}
+                        metadataPopup={metadataPopup}
+                        viewTransition={viewTransition}
+                        ignoreCanvasBackgrounds={ignoreCanvasBackgrounds}
+                      />
+                    </>
                   );
                 },
 
                 // Textual content
                 "textual-content": ({ index, canvas, strategy }) => (
-                  <InfoBlock
-                    metadataPopup={metadataPopup}
-                    scrollEnabled={!enabled}
-                    index={index}
-                    firstInfo={fullTitleBar && index === 1}
-                    canvas={canvas}
-                    strategy={strategy}
-                  />
+                  <>
+                    {renderRangeTitles(index)}
+                    <InfoBlock
+                      metadataPopup={metadataPopup}
+                      scrollEnabled={!enabled}
+                      index={index}
+                      firstInfo={fullTitleBar && index === 1}
+                      canvas={canvas}
+                      strategy={strategy}
+                      content={props.content}
+                    />
+                  </>
                 ),
 
                 // Media content
                 media: ({ index, canvas, strategy }) => (
-                  <Suspense key={index} fallback={<div className={"cut-corners bg-black text-white"} />}>
-                    <MediaBlock
-                      key={index}
-                      scrollEnabled={!enabled}
-                      canvas={canvas}
-                      strategy={strategy}
-                      index={index}
-                      fullWidthGrid={fullWidthGrid}
-                      metadataPopup={metadataPopup}
-                      audio={mergeThemeInputs(resolvedTheme.audio, props.audio) || resolvedTheme.audio}
-                    />
-                  </Suspense>
+                  <>
+                    {renderRangeTitles(index)}
+                    <Suspense key={index} fallback={<div className={"cut-corners bg-black text-white"} />}>
+                      <MediaBlock
+                        key={index}
+                        scrollEnabled={!enabled}
+                        canvas={canvas}
+                        strategy={strategy}
+                        index={index}
+                        fullWidthGrid={fullWidthGrid}
+                        metadataPopup={metadataPopup}
+                        audio={mergeThemeInputs(resolvedTheme.audio, props.audio) || resolvedTheme.audio}
+                      />
+                    </Suspense>
+                  </>
                 ),
               }}
             </MapCanvasStrategy>

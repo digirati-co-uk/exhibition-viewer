@@ -65,6 +65,37 @@
   @apply relative z-50;
 }
 
+/* Delft jumps to anchors (e.g. "Back to top") even on hosts that scroll smoothly. */
+html:has(.delft-exhibition-viewer.delft-exhibition),
+body:has(.delft-exhibition-viewer.delft-exhibition) {
+  scroll-behavior: auto;
+}
+
+/* Hosts without Tailwind's preflight otherwise show no pointer on the viewer's controls. */
+.exhibition-viewer.delft-exhibition :where(a[href], button:not(:disabled), [role="button"]:not([aria-disabled="true"])) {
+  cursor: pointer;
+}
+
+.exhibition-viewer.delft-exhibition :where(button:disabled, [aria-disabled="true"]) {
+  cursor: not-allowed;
+}
+
+.exhibition-summary-click-target {
+  transition: background-color 160ms ease-in-out;
+}
+
+.exhibition-summary-click-target:hover {
+  background-color: #242424;
+  background-color: color-mix(in srgb, var(--delft-info-block) 84%, white);
+}
+
+@media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) {
+  .exhibition-viewer .canvas-preview-transition {
+    transform: none !important;
+    transition-duration: 0ms !important;
+  }
+}
+
 .exhibition-viewer.exhibition-viewer-toc {
   @apply z-40 flex max-h-[90vh] flex-row content-center justify-center bg-ControlBar px-4 transition-all duration-300 ease-in-out transform origin-bottom;
 }

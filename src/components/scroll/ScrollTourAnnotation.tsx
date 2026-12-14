@@ -1,3 +1,4 @@
+import { ObjectLinks } from "@/components/shared/ObjectLinks";
 import { PreviewFieldText, previewField, usePreviewMarks } from "@/components/PreviewFields";
 import { type ExhibitionStep, useStepDetails } from "@/library";
 import { useScrollTheme } from "@/theme/scroll-theme";
@@ -52,7 +53,7 @@ export const ScrollTourAnnotation = memo(function ScrollTourAnnotation({
               return null;
             })
           : null}
-        {step.objectLink ? (step.objectLink as any).component : null}
+        <ObjectLinks step={step} />
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 import type { CanvasNormalized } from "@iiif/presentation-3-normalized";
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
+import { useIsDelftTheme } from "@/theme/exhibition-theme-context";
 import { CanvasPreviewBlock, type CanvasPreviewBlockProps } from "../CanvasPreviewBlock";
 import { NonLinearTourCanvas } from "../shared/NonLinearTourCanvas";
 import { BaseExhibitionBlock } from "./BaseExhibitionBlock";
@@ -23,11 +24,22 @@ export function ImageBlock({
   ...props
 }: ImageBlockProps) {
   const behavior = canvas?.behavior || [];
+  const isDelft = useIsDelftTheme();
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const isTour = behavior.includes("non-linear-tour");
+  // Delft: the text beside an image opens the same popup as the image.
+  const opensFromSummary = isDelft && !isTour && !props.disablePopup;
 
   return (
-    <BaseExhibitionBlock id={id} index={index} scrollEnabled={scrollEnabled} fullWidthGrid={fullWidthGrid}>
+    <BaseExhibitionBlock
+      id={id}
+      index={index}
+      scrollEnabled={scrollEnabled}
+      fullWidthGrid={fullWidthGrid}
+      onSummaryClick={opensFromSummary ? () => setIsPreviewOpen(true) : undefined}
+    >
       <Suspense fallback={<div className="h-full w-full" />}>
-        {behavior.includes("non-linear-tour") ? (
+        {isTour ? (
           <NonLinearTourCanvas canvas={canvas} objectLinks={props.objectLinks} metadataPopup={props.metadataPopup} />
         ) : (
           <CanvasPreviewBlock
@@ -35,6 +47,8 @@ export function ImageBlock({
             canvasId={canvas.id}
             cover={coverImages || behavior.includes("image-cover") || behavior.includes("cover")}
             {...props}
+            isOpen={isPreviewOpen}
+            onOpenChange={setIsPreviewOpen}
           />
         )}
       </Suspense>

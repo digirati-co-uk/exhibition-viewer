@@ -1,34 +1,31 @@
 import { flushSync } from "react-dom";
 
 export function withViewTransition(
-  element: HTMLElement | null,
-  fn: () => any,
+  getElement: () => HTMLElement | null,
+  update: () => void,
   name: string,
   out = false,
   enabled = false,
 ) {
-  if (
-    (typeof document !== "undefined" && !document.startViewTransition) ||
-    !enabled
-  ) {
-    return fn;
-  }
+  if (!enabled) return update;
 
-  return (e: any) => {
-    if (!element || typeof document === "undefined") return fn();
-    if (!out) {
-      element.style.viewTransitionName = name;
+  return () => {
+    const element = getElement();
+    if (!element || typeof document === "undefined" || !document.startViewTransition) {
+      update();
+      return;
     }
 
-    document
-      .startViewTransition(() => {
-        flushSync(fn);
-        element.style.viewTransitionName = out ? name : "";
-      })
-      .finished.then(() => {
-        if (out) {
-          element.style.viewTransitionName = "";
-        }
+    element.style.viewTransitionName = out ? "" : name;
+    const transition = document.startViewTransition(() => {
+      flushSync(update);
+      element.style.viewTransitionName = out ? name : "";
+    });
+
+    transition.finished
+      .catch(() => undefined)
+      .finally(() => {
+        if (element.style.viewTransitionName === name) element.style.viewTransitionName = "";
       });
   };
 }

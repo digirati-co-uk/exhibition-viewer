@@ -1,9 +1,8 @@
 allowBuilds:
   esbuild: true
-minimumReleaseAgeExclude:
-  - '@iiif/helpers@1.6.1'
-  - "react-iiif-vault@2.0.19"
 overrides:
-  "@iiif/helpers": "1.6.1"
-  "@atlas-viewer/atlas": "3.2.3"
-  "react-iiif-vault": "2.0.19"
+  "@iiif/helpers": "4.0.5"
+  "@iiif/parser": "4.0.7"
+  "@iiif/presentation-3": "2.2.4"
+  "@atlas-viewer/atlas": "3.3.6"
+  "react-iiif-vault": "4.1.0"
