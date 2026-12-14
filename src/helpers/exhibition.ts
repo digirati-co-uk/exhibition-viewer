@@ -110,3 +110,10 @@ export function getFloatingFromBehaviours({
 export function hasPageScroll(behavior?: string[]) {
   return Array.isArray(behavior) && (behavior.includes("scroll") || behavior.includes("page-scroll"));
 }
+
+// A theme's cover default can hide whole paintings in a short grid cell.
+// Keep the authored composition unless the slide explicitly asks for cover.
+export function shouldCoverPanel(behavior: string[], coverImages = false) {
+  return behavior.includes("image-cover") || behavior.includes("cover") ||
+    (coverImages && !behavior.includes("multi-image"));
+}

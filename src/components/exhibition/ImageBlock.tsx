@@ -1,3 +1,4 @@
+import { shouldCoverPanel } from "@/helpers/exhibition";
 import type { CanvasNormalized } from "@iiif/presentation-3-normalized";
 import { Suspense, useState } from "react";
 import { useIsDelftTheme } from "@/theme/exhibition-theme-context";
@@ -45,7 +46,7 @@ export function ImageBlock({
           <CanvasPreviewBlock
             index={index}
             canvasId={canvas.id}
-            cover={coverImages || behavior.includes("image-cover") || behavior.includes("cover")}
+            cover={shouldCoverPanel(behavior, coverImages)}
             {...props}
             isOpen={isPreviewOpen}
             onOpenChange={setIsPreviewOpen}
