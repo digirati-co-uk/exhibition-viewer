@@ -101,6 +101,7 @@ export function ImageBlockPresentation({
             canvas={canvas}
             objectLinks={objectLinks}
             metadataPopup={props.metadataPopup}
+            showNonLinearTourNavigation={props.showNonLinearTourNavigation}
             showOverviewText={showEditorial}
           />
         ) : (

@@ -37,6 +37,7 @@ interface DelftSlideshowProps {
     transitionScale?: boolean;
     imageInfoIcon?: boolean;
     metadataPopup?: boolean;
+    showNonLinearTourNavigation?: boolean;
     coverImages?: boolean;
     ignoreCanvasBackgrounds?: boolean;
   };
@@ -67,6 +68,7 @@ export function DelftSlideshow(props: DelftSlideshowProps) {
     transitionScale = false,
     imageInfoIcon = false,
     metadataPopup = true,
+    showNonLinearTourNavigation,
     coverImages = false,
     ignoreCanvasBackgrounds = false,
   } = resolvedOptions;
@@ -176,6 +178,7 @@ export function DelftSlideshow(props: DelftSlideshowProps) {
                           transitionScale={transitionScale}
                           imageInfoIcon={imageInfoIcon}
                           metadataPopup={metadataPopup}
+                          showNonLinearTourNavigation={showNonLinearTourNavigation}
                           ignoreCanvasBackgrounds={ignoreCanvasBackgrounds}
                         />
                       </div>

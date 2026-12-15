@@ -24,6 +24,8 @@ The library provides four distinct viewer variations, each suited to different p
 
 ---
 
+On canvases with the `non-linear-tour` behavior, the popup arrows move between markers in annotation order. Set `options={{ showNonLinearTourNavigation: false }}` to hide both arrows. Tours with a single marker omit them automatically.
+
 ## React Component Usage
 
 ### Importing Styles

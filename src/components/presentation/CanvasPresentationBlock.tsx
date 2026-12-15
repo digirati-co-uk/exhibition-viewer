@@ -116,7 +116,7 @@ export function CanvasPresentationBlock(props: CanvasPresentationBlockProps) {
       >
         <CanvasPanel.RenderCanvas
           // ignoreSize
-          strategies={["images"]}
+          strategies={["images", "complex-timeline"]}
           enableSizes={false}
         >
           {highlights.length > 1

@@ -10,6 +10,7 @@ export interface ImageBlockProps extends CanvasPreviewBlockProps {
   id?: string;
   index: number;
   coverImages?: boolean;
+  showNonLinearTourNavigation?: boolean;
   canvas: CanvasNormalized;
   scrollEnabled?: boolean;
   fullWidthGrid?: boolean;
@@ -21,6 +22,7 @@ export function ImageBlock({
   index,
   scrollEnabled,
   coverImages,
+  showNonLinearTourNavigation,
   fullWidthGrid,
   ...props
 }: ImageBlockProps) {
@@ -41,7 +43,12 @@ export function ImageBlock({
     >
       <Suspense fallback={<div className="h-full w-full" />}>
         {isTour ? (
-          <NonLinearTourCanvas canvas={canvas} objectLinks={props.objectLinks} metadataPopup={props.metadataPopup} />
+          <NonLinearTourCanvas
+            canvas={canvas}
+            objectLinks={props.objectLinks}
+            metadataPopup={props.metadataPopup}
+            showNonLinearTourNavigation={showNonLinearTourNavigation}
+          />
         ) : (
           <CanvasPreviewBlock
             index={index}
