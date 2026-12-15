@@ -69,6 +69,7 @@ export type DelftExhibitionProps = {
     transitionScale?: boolean;
     imageInfoIcon?: boolean;
     metadataPopup?: boolean;
+    showNonLinearTourNavigation?: boolean;
     coverImages?: boolean;
     ignoreCanvasBackgrounds?: boolean;
     showRangeTitles?: boolean;
@@ -139,6 +140,7 @@ export function DelftExhibitionInner(props: DelftExhibitionProps) {
     transitionScale = false,
     imageInfoIcon = false,
     metadataPopup = true,
+    showNonLinearTourNavigation,
     coverImages = false,
     ignoreCanvasBackgrounds = false,
     fullWidthGrid = false,
@@ -272,7 +274,10 @@ export function DelftExhibitionInner(props: DelftExhibitionProps) {
                 <div className="relative flex h-full w-full justify-center overflow-y-auto overflow-x-hidden rounded bg-white">
                   {enabled ? (
                     <Suspense>
-                      <Presentation {...props} options={{ autoPlay: true, ignoreCanvasBackgrounds, metadataPopup }} />
+                      <Presentation
+                        {...props}
+                        options={{ autoPlay: true, ignoreCanvasBackgrounds, metadataPopup, showNonLinearTourNavigation }}
+                      />
                     </Suspense>
                   ) : null}
                 </div>
@@ -348,7 +353,13 @@ export function DelftExhibitionInner(props: DelftExhibitionProps) {
                         {renderRangeTitles(index)}
                         <ScrollThemeProvider
                           key={canvas.id}
-                          options={{ ...resolvedTheme.scroll.options, ignoreCanvasBackgrounds, metadataPopup }}
+                          options={{
+                            ...resolvedTheme.scroll.options,
+                            ignoreCanvasBackgrounds,
+                            metadataPopup,
+                            showNonLinearTourNavigation:
+                              showNonLinearTourNavigation ?? resolvedTheme.scroll.options.showNonLinearTourNavigation,
+                          }}
                         >
                           {canvas.annotations.length ? (
                             <div className={viewportBreakoutClass}>
@@ -390,6 +401,7 @@ export function DelftExhibitionInner(props: DelftExhibitionProps) {
                         transitionScale={transitionScale}
                         imageInfoIcon={imageInfoIcon}
                         metadataPopup={metadataPopup}
+                        showNonLinearTourNavigation={showNonLinearTourNavigation}
                         viewTransition={viewTransition}
                         ignoreCanvasBackgrounds={ignoreCanvasBackgrounds}
                       />

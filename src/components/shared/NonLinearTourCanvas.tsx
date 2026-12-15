@@ -7,6 +7,8 @@ import type { ObjectLink } from "@/helpers/object-links";
 import { useStepDetails } from "@/helpers/use-step-details";
 import { resolveMetadataPopupEnabled } from "@/helpers/canvas-metadata";
 import { useOptionalScrollTheme } from "@/theme/scroll-theme";
+import { NextIcon } from "../icons/NextIcon";
+import { PreviousIcon } from "../icons/PreviousIcon";
 import { MapPinIcon } from "../icons/MapPinIcon";
 import { CanvasMetadataPopup } from "./CanvasMetadataPopup";
 import { HTMLPortal, ModeProvider, type Runtime } from "@atlas-viewer/atlas";
@@ -38,6 +40,7 @@ export function NonLinearTourCanvas({
   objectLinks = EMPTY_OBJECT_LINKS,
   viewerBackground,
   metadataPopup,
+  showNonLinearTourNavigation,
   showOverviewText = true,
   allowPageScroll = false,
 }: {
@@ -47,12 +50,14 @@ export function NonLinearTourCanvas({
   viewerBackground?: string;
   /** Standard-enabled slide metadata popup; only an explicit `false` disables it. */
   metadataPopup?: boolean;
+  showNonLinearTourNavigation?: boolean;
   showOverviewText?: boolean;
   allowPageScroll?: boolean;
 }) {
   const marks = usePreviewMarks();
   const scrollTheme = useOptionalScrollTheme();
   const metadataPopupEnabled = resolveMetadataPopupEnabled(metadataPopup, scrollTheme?.metadataPopup);
+  const showNavigation = showNonLinearTourNavigation ?? scrollTheme?.showNonLinearTourNavigation;
   const vault = useVault();
   const contextCanvas = useCanvas();
   const activeCanvas = contextCanvas || canvas;
@@ -73,7 +78,7 @@ export function NonLinearTourCanvas({
   );
   const { steps } = useStore(store);
   const pinSteps = useMemo(() => {
-    return steps.filter((step) => !isFullCanvasStep(step, activeCanvas));
+    return steps.filter((step) => step.region?.selector?.spatial && !isFullCanvasStep(step, activeCanvas));
   }, [activeCanvas, steps]);
   const markerStyle = activeCanvas.behavior?.includes("tour-marker-pin") ? "pin" : "circle";
   const selectedStep = pinSteps[currentStep] || null;
@@ -174,7 +179,15 @@ export function NonLinearTourCanvas({
       <CanvasMetadataPopup enabled={metadataPopupEnabled} />
 
       {selectedStep ? (
-        <NonLinearTourPanel canvas={activeCanvas} step={selectedStep} onClose={() => goToStep(-1)} panelRef={panelRef} />
+        <NonLinearTourPanel
+          canvas={activeCanvas}
+          step={selectedStep}
+          currentStep={currentStep}
+          stepCount={pinSteps.length}
+          goToStep={goToStep}
+          showNavigation={showNavigation}
+          panelRef={panelRef}
+        />
       ) : showOverviewText ? (
         <div className="pointer-events-none absolute left-5 top-5 z-20 max-w-sm rounded-sm bg-black/70 p-4 backdrop-blur-sm" {...marks.missingText(activeCanvas, ["label", "summary"])}>
           <PreviewFieldText field={previewField(activeCanvas, "/label")} as="h2" className="text-xl font-semibold leading-tight">
@@ -329,14 +342,20 @@ function getSpatialBox(spatial: any): { height: number; width: number; x: number
   return { height, width, x, y };
 }
 
-function NonLinearTourPanel({
+export function NonLinearTourPanel({
   canvas,
-  onClose,
+  currentStep,
+  stepCount,
+  goToStep,
+  showNavigation = true,
   panelRef,
   step,
 }: {
   canvas: CanvasNormalized;
-  onClose: () => void;
+  currentStep: number;
+  stepCount: number;
+  goToStep: (step: number) => void;
+  showNavigation?: boolean;
   panelRef: RefObject<HTMLElement>;
   step: ExhibitionStep;
 }) {
@@ -350,37 +369,61 @@ function NonLinearTourPanel({
         { label: "Add title", field: labelField, value: label },
         ...(toShow.length ? [] : [{ label: "Add summary", field: summaryField, value: summary }]),
       ])}
-      className="absolute inset-x-0 bottom-0 z-30 flex max-h-[50%] flex-col overflow-y-auto rounded-t-lg bg-white p-6 text-black shadow-2xl md:left-5 md:right-auto md:top-5 md:bottom-auto md:w-80 md:max-w-[45%] md:max-h-[calc(100%-2.5rem)] md:rounded-sm"
+      className="absolute inset-x-0 bottom-0 z-30 flex max-h-[50%] flex-col overflow-hidden rounded-t-lg bg-white text-black shadow-2xl md:left-5 md:right-auto md:top-5 md:bottom-auto md:w-80 md:max-w-[45%] md:max-h-[calc(100%-2.5rem)] md:rounded-sm"
     >
-      <button
-        type="button"
-        aria-label="Close tour stop"
-        className="absolute right-4 top-4 text-3xl leading-none text-black hover:text-black/65"
-        onClick={onClose}
-      >
-        &times;
-      </button>
-      <PreviewFieldText field={labelField} as="h2" className="pr-10 text-2xl font-semibold leading-tight">
-        {label}
-      </PreviewFieldText>
-      {summary ? (
-        <PreviewFieldText field={summaryField} as="div" className="mt-6 text-lg leading-relaxed text-black/80" enableDangerouslySetInnerHTML>
-          {summary}
+      <div key={currentStep} className="relative overflow-y-auto p-6" aria-live="polite">
+        <button
+          type="button"
+          aria-label="Close tour stop"
+          className="absolute right-4 top-4 text-3xl leading-none text-black hover:text-black/65"
+          onClick={() => goToStep(-1)}
+        >
+          &times;
+        </button>
+        <PreviewFieldText field={labelField} as="h2" className="pr-10 text-2xl font-semibold leading-tight">
+          {label}
         </PreviewFieldText>
+        {summary ? (
+          <PreviewFieldText field={summaryField} as="div" className="mt-6 text-lg leading-relaxed text-black/80" enableDangerouslySetInnerHTML>
+            {summary}
+          </PreviewFieldText>
+        ) : null}
+        {showBody && toShow
+          ? (toShow || []).map((body, index) => {
+              if (body.type === "TextualBody") {
+                return (
+                  <div className="exhibition-html mt-5 text-base leading-relaxed text-black/80" key={index}>
+                    <PreviewFieldText field={previewField(body, "/value", { ...bodyContext, language: body.language })} enableDangerouslySetInnerHTML>{body.value}</PreviewFieldText>
+                  </div>
+                );
+              }
+              return null;
+            })
+          : null}
+        <ObjectLinks step={step} />
+      </div>
+      {showNavigation && stepCount > 1 ? (
+        <div className="flex shrink-0 justify-between px-3 pb-3">
+          <button
+            type="button"
+            aria-label="Previous tour stop"
+            className="grid h-11 w-11 place-items-center rounded text-3xl enabled:hover:bg-black/10 disabled:opacity-30"
+            disabled={currentStep === 0}
+            onClick={() => goToStep(currentStep - 1)}
+          >
+            <PreviousIcon aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label="Next tour stop"
+            className="grid h-11 w-11 place-items-center rounded text-3xl enabled:hover:bg-black/10 disabled:opacity-30"
+            disabled={currentStep === stepCount - 1}
+            onClick={() => goToStep(currentStep + 1)}
+          >
+            <NextIcon aria-hidden="true" />
+          </button>
+        </div>
       ) : null}
-      {showBody && toShow
-        ? (toShow || []).map((body, index) => {
-            if (body.type === "TextualBody") {
-              return (
-                <div className="exhibition-html mt-5 text-base leading-relaxed text-black/80" key={index}>
-                  <PreviewFieldText field={previewField(body, "/value", { ...bodyContext, language: body.language })} enableDangerouslySetInnerHTML>{body.value}</PreviewFieldText>
-                </div>
-              );
-            }
-            return null;
-          })
-        : null}
-      <ObjectLinks step={step} />
     </aside>
   );
 }

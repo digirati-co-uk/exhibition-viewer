@@ -16,6 +16,7 @@ export type ScrollThemeOptions = {
   ignoreCanvasBackgrounds?: boolean;
   /** Standard-enabled slide metadata popup; only an explicit `false` disables it. */
   metadataPopup?: boolean;
+  showNonLinearTourNavigation?: boolean;
   titleBlock?: {
     fullHeight?: boolean;
   };
@@ -29,6 +30,7 @@ function useCreateScrollTheme(canvas: CanvasNormalized | undefined, options: Scr
   const {
     ignoreCanvasBackgrounds = false,
     metadataPopup = true,
+    showNonLinearTourNavigation = true,
     showNavigationControls = true,
     tourCaptionClearance = true,
     titleBlock: { fullHeight = true } = {},
@@ -56,6 +58,7 @@ function useCreateScrollTheme(canvas: CanvasNormalized | undefined, options: Scr
         ignoreCanvasBackgrounds,
       },
       metadataPopup,
+      showNonLinearTourNavigation,
       showNavigationControls,
       annotationBlock: {
         className: cn(
@@ -72,7 +75,7 @@ function useCreateScrollTheme(canvas: CanvasNormalized | undefined, options: Scr
         innerClassName: "",
       },
     };
-  }, [fullHeight, ignoreCanvasBackgrounds, metadataPopup, showNavigationControls, tourCaptionClearance]);
+  }, [fullHeight, ignoreCanvasBackgrounds, metadataPopup, showNonLinearTourNavigation, showNavigationControls, tourCaptionClearance]);
 }
 
 const ScrollThemeContext = createContext<ReturnType<typeof useCreateScrollTheme> | null>(null);

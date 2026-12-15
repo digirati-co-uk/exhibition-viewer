@@ -88,6 +88,7 @@ export interface DelftExhibitionThemeOptions {
   imageInfoIcon: boolean;
   /** Standard-enabled slide metadata popup (the info button). Only an explicit `false` disables it. */
   metadataPopup: boolean;
+  showNonLinearTourNavigation?: boolean;
   coverImages: boolean;
   ignoreCanvasBackgrounds: boolean;
 }
@@ -99,6 +100,7 @@ export interface DelftPresentationThemeOptions {
   labelOnlyFloating: boolean;
   ignoreCanvasBackgrounds: boolean;
   metadataPopup: boolean;
+  showNonLinearTourNavigation?: boolean;
 }
 
 export interface DelftSlideshowThemeOptions {
@@ -106,6 +108,7 @@ export interface DelftSlideshowThemeOptions {
   transitionScale: boolean;
   imageInfoIcon: boolean;
   metadataPopup: boolean;
+  showNonLinearTourNavigation?: boolean;
   coverImages: boolean;
   ignoreCanvasBackgrounds: boolean;
 }
@@ -122,6 +125,7 @@ export interface ScrollThemeConfigOptions {
   tourCaptionClearance?: boolean;
   ignoreCanvasBackgrounds: boolean;
   metadataPopup: boolean;
+  showNonLinearTourNavigation?: boolean;
   titleBlock: {
     fullHeight: boolean;
   };

@@ -53,6 +53,7 @@ export type DelftPresentationProps = {
     labelOnlyFloating?: boolean;
     ignoreCanvasBackgrounds?: boolean;
     metadataPopup?: boolean;
+    showNonLinearTourNavigation?: boolean;
   };
   theme?: DeepPartial<ExhibitionThemeConfig>;
   /** Audio slide defaults, merged over `theme.audio` (canvas behaviors still win per slide). */
@@ -105,7 +106,7 @@ export function PresentationInner(props: DelftPresentationProps) {
   });
   const resolvedOptions =
     mergeThemeInputs(resolvedTheme.delft.presentation, props.options) || resolvedTheme.delft.presentation;
-  const { cutCorners, floatingPosition, isFloating, labelOnlyFloating, ignoreCanvasBackgrounds, metadataPopup } =
+  const { cutCorners, floatingPosition, isFloating, labelOnlyFloating, ignoreCanvasBackgrounds, metadataPopup, showNonLinearTourNavigation } =
     resolvedOptions;
   const state = useExhibition();
   const step = state.currentStep === -1 ? null : state.steps[state.currentStep];
@@ -174,6 +175,7 @@ export function PresentationInner(props: DelftPresentationProps) {
         labelOnlyFloating={labelOnlyFloating}
         ignoreCanvasBackgrounds={ignoreCanvasBackgrounds}
         metadataPopup={metadataPopup}
+        showNonLinearTourNavigation={showNonLinearTourNavigation}
       />
     );
   };
